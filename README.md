@@ -4,8 +4,6 @@ A multi-agent AI system for generating interactive dashboards from CSV/Excel dat
 
 ## Architecture
 
-This project migrates the core AI, context, and memory systems from the LeadZen multi-agent framework, adapted for dashboard generation workflows.
-
 ### Project Structure
 
 ```
@@ -27,7 +25,7 @@ E:/DS_471/
 └── turbo.json         # Turborepo config
 ```
 
-## Core Systems (Migrated from LeadZen)
+## Core Systems 
 
 ### 1. LLM Client (`packages/api/src/lib/llm/`)
 - **Ollama-only** implementation
@@ -189,15 +187,6 @@ UPSTASH_REDIS_REST_TOKEN=...
 }
 ```
 
-## Key Differences from LeadZen
-
-| Feature | LeadZen | DS-471 |
-|---------|---------|--------|
-| LLM Provider | Zhipu/Ollama/OpenRouter | Ollama only |
-| Task Types | chat/page/image/video/campaign | chat/dashboard |
-| Auth | better-auth | None (for now) |
-| Focus | General agentic tasks | Dashboard generation |
-| Data Tools | None | pandas_analyze |
 
 ## Next Steps
 
