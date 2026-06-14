@@ -1,0 +1,23 @@
+{
+  "name": "@ds471/api",
+  "version": "0.0.0",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts",
+    "./llm": "./src/lib/llm/index.ts",
+    "./task": "./src/modules/task/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ds471/db": "workspace:*",
+    "@ds471/env": "workspace:*",
+    "server-only": "^0.0.1",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2"
+  }
+}

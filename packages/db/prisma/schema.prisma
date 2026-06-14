@@ -1,0 +1,83 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/index.ts"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TaskType {
+  chat
+  dashboard
+}
+
+enum MessageRole {
+  user
+  assistant
+  tool
+  compact
+}
+
+model Task {
+  id        String   @id @default(cuid())
+  userId    String
+  type      TaskType
+  title     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  messages Message[]
+  artifacts Artifact[]
+
+  @@index([userId])
+}
+
+model Message {
+  id        String       @id @default(cuid())
+  taskId    String
+  role      MessageRole
+  content   String?
+  thinking  String?
+  parentId  String?
+  createdAt DateTime     @default(now())
+
+  task       Task        @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  parent     Message?    @relation("MessageTree", fields: [parentId], references: [id])
+  children   Message[]   @relation("MessageTree")
+  activities AgentActivity[]
+
+  @@index([taskId])
+  @@index([parentId])
+}
+
+model Artifact {
+  id        String   @id @default(cuid())
+  taskId    String
+  messageId String?
+  name      String
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, name])
+  @@index([taskId])
+}
+
+model AgentActivity {
+  id         String   @id @default(cuid())
+  messageId  String
+  agentCallId String
+  agentName  String
+  activities Json     @default("[]")
+  status     String?
+  summary    String?
+  createdAt  DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
+}
