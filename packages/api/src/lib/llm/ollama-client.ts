@@ -186,7 +186,7 @@ async function buildMessages(messages: LLMMessage[], signal?: AbortSignal): Prom
 }
 
 async function buildUrl(): Promise<string> {
-  const env = await import('@ds471/env/server');
+  const { env } = await import('@ds471/env/server');
   const base = env.OLLAMA_BASE_URL.replace(/\/+$/, '');
   return `${base}/api/chat`;
 }
@@ -217,13 +217,22 @@ async function buildBody(params: ChatParams, stream: boolean): Promise<OllamaReq
 
 // ----- Key pool -----
 
-function parseOllamaKeys(): string[] {
-  const { OLLAMA_API_KEY } = await import('@ds471/env/server');
-  if (OLLAMA_API_KEY) return [OLLAMA_API_KEY];
+async function parseOllamaKeys(): Promise<string[]> {
+  const { env } = await import('@ds471/env/server');
+  if (env.OLLAMA_API_KEY) return [env.OLLAMA_API_KEY];
   return [''];
 }
 
-const ollamaPool = createKeyPool(parseOllamaKeys(), 10);
+// Lazy-init key pool since parseOllamaKeys is async
+let ollamaPool: ReturnType<typeof createKeyPool> | null = null;
+
+async function getPool(): Promise<ReturnType<typeof createKeyPool>> {
+  if (!ollamaPool) {
+    const keys = await parseOllamaKeys();
+    ollamaPool = createKeyPool(keys.length > 0 ? keys : [''], 10);
+  }
+  return ollamaPool;
+}
 
 function buildHeaders(key: string): Record<string, string> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -238,9 +247,10 @@ const IDLE_TIMEOUT_MS = 300_000;
 
 export function createOllamaClient(): LLMClient {
   async function chat(params: ChatParams): Promise<ChatResponse> {
-    const { key, release } = await ollamaPool.acquireKey(params.signal);
+    const pool = await getPool();
+    const { key, release } = await pool.acquireKey(params.signal);
     try {
-      const chatSignal = composeAbortSignals([params.signal, AbortSignal.timeout(CHAT_TIMEOUT_MS)]);
+      const chatSignal = composeAbortSignals(params.signal, AbortSignal.timeout(CHAT_TIMEOUT_MS));
       const res = await fetchWithRetry(
         await buildUrl(),
         {
@@ -286,7 +296,8 @@ export function createOllamaClient(): LLMClient {
   }
 
   async function* stream(params: ChatParams): AsyncIterable<LLMStreamEvent> {
-    const { key, release } = await ollamaPool.acquireKey(params.signal);
+    const pool = await getPool();
+    const { key, release } = await pool.acquireKey(params.signal);
     try {
       const res = await fetchWithRetry(
         await buildUrl(),
