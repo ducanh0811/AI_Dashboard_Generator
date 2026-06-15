@@ -226,14 +226,10 @@ export default function HomePage() {
               continue;
             }
 
-            if (event.type === 'text_delta') {
+            if (event.type === 'main_text') {
               assistantText += event.delta as string;
               setStreamingText(assistantText);
-            } else if (event.type === 'dashboard_spec') {
-              const spec = event.spec as DashboardSpec;
-              setDashboardSpec(spec);
-              setShowSidebar(true);
-            } else if (event.type === 'error') {
+            } else if (event.type === 'stream_error') {
               showToast(event.message as string, 'error');
             }
             // 'done' — stream finished
@@ -314,19 +310,34 @@ export default function HomePage() {
 
   /** Get the display label for the selected model */
   const modelLabel = MODEL_OPTIONS.find((m) => m.id === selectedModel)?.label ?? selectedModel;
+  const compactModelLabel = modelLabel.replace(/\s+Cloud$/, '');
 
   const chatPanel = (
-    <div className="flex h-full min-h-0 flex-col bg-white">
-      <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-        <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm">
-            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 19h16M7 16V9m5 7V5m5 11v-4" />
-            </svg>
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-slate-900">AI Dashboard</p>
-            <p className="text-xs text-slate-500">{modelLabel}</p>
+    <div
+      className={`flex h-full min-h-0 flex-col ${
+        dashboardSpec
+          ? 'bg-white'
+          : 'bg-[radial-gradient(circle_at_50%_42%,#d9efff_0%,#f3faff_38%,#ffffff_78%)]'
+      }`}
+    >
+      <div
+        className={`flex items-center justify-between px-4 py-3 ${
+          dashboardSpec ? 'border-b border-slate-200' : ''
+        }`}
+      >
+        <div className="flex min-w-0 items-center gap-2">
+          {dashboardSpec ? (
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm">
+              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 19h16M7 16V9m5 7V5m5 11v-4" />
+              </svg>
+            </div>
+          ) : null}
+          <div className="min-w-0">
+            <p className={`${dashboardSpec ? 'text-sm' : 'text-base'} truncate font-semibold text-slate-900`}>
+              AI Dashboard
+            </p>
+            <p className="truncate text-xs text-slate-500">{modelLabel}</p>
           </div>
         </div>
 
@@ -357,8 +368,9 @@ export default function HomePage() {
         </div>
       </div>
 
-      <div className="flex-1 space-y-4 overflow-y-auto p-4">
-        {messages.length === 0 ? (
+      <div className={`flex-1 overflow-y-auto ${dashboardSpec ? 'p-4' : 'px-4 pb-6 pt-5'}`}>
+        <div className={dashboardSpec ? 'space-y-4' : 'mx-auto flex w-full max-w-3xl flex-col gap-5'}>
+          {messages.length === 0 ? (
           <div className="flex h-full min-h-64 flex-col items-center justify-center text-center">
             <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
               <svg className="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -374,10 +386,12 @@ export default function HomePage() {
           messages.map((message, index) => (
             <div key={`${message.role}-${index}`} className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
               <div
-                className={`max-w-[84%] rounded-2xl px-4 py-2.5 text-sm leading-6 shadow-sm ${
+                className={`whitespace-pre-wrap rounded-3xl px-4 py-3 text-sm leading-6 ${
                   message.role === 'user'
-                    ? 'rounded-br-md bg-slate-900 text-white'
-                    : 'rounded-bl-md border border-slate-200 bg-slate-50 text-slate-800'
+                    ? 'max-w-[84%] rounded-br-lg bg-slate-900 text-white shadow-sm'
+                    : dashboardSpec
+                      ? 'max-w-[84%] rounded-bl-lg border border-slate-200 bg-slate-50 text-slate-800 shadow-sm'
+                      : 'max-w-full rounded-bl-lg bg-white/70 text-slate-800 shadow-[0_8px_24px_rgba(15,23,42,0.07)] ring-1 ring-slate-200/70 backdrop-blur'
                 }`}
               >
                 {message.content}
@@ -387,19 +401,31 @@ export default function HomePage() {
         )}
 
         {/* Show streaming text as it comes in */}
-        {isProcessing && streamingText && (
+          {isProcessing && streamingText && (
           <div className="flex justify-start">
-            <div className="max-w-[84%] rounded-2xl rounded-bl-md border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm leading-6 text-slate-800 shadow-sm">
+            <div
+              className={`whitespace-pre-wrap rounded-3xl rounded-bl-lg px-4 py-3 text-sm leading-6 text-slate-800 ${
+                dashboardSpec
+                  ? 'max-w-[84%] border border-slate-200 bg-slate-50 shadow-sm'
+                  : 'max-w-full bg-white/70 shadow-[0_8px_24px_rgba(15,23,42,0.07)] ring-1 ring-slate-200/70 backdrop-blur'
+              }`}
+            >
               {streamingText}
               <span className="ml-0.5 inline-block h-4 w-0.5 animate-pulse bg-blue-500 align-text-bottom" />
             </div>
           </div>
-        )}
+          )}
 
         {/* Show loading dots only when processing starts but no text yet */}
-        {isProcessing && !streamingText && (
+          {isProcessing && !streamingText && (
           <div className="flex justify-start">
-            <div className="rounded-2xl rounded-bl-md border border-slate-200 bg-slate-50 px-4 py-3">
+            <div
+              className={`rounded-3xl rounded-bl-lg px-4 py-3 ${
+                dashboardSpec
+                  ? 'border border-slate-200 bg-slate-50'
+                  : 'bg-white/70 shadow-[0_8px_24px_rgba(15,23,42,0.07)] ring-1 ring-slate-200/70 backdrop-blur'
+              }`}
+            >
               <div className="flex items-center gap-1.5">
                 <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400" />
                 <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400 [animation-delay:150ms]" />
@@ -407,14 +433,19 @@ export default function HomePage() {
               </div>
             </div>
           </div>
-        )}
-        <div ref={messagesEndRef} />
+          )}
+          <div ref={messagesEndRef} />
+        </div>
       </div>
 
-      <div className="border-t border-slate-200 bg-white p-4">
+      <div
+        className={`p-4 ${
+          dashboardSpec ? 'border-t border-slate-200 bg-white' : 'bg-white/0 pb-6 sm:pb-8'
+        }`}
+      >
         {/* File indicator */}
         {(localFile || uploadedFile) && (
-          <div className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+          <div className="mx-auto mb-3 flex max-w-3xl items-center justify-between gap-3 rounded-full border border-emerald-200 bg-white/85 px-4 py-2 text-xs text-emerald-800 shadow-sm">
             <div className="flex items-center gap-2 min-w-0">
               <svg className="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -435,16 +466,26 @@ export default function HomePage() {
           </div>
         )}
 
-        <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 transition focus-within:border-blue-400 focus-within:bg-white">
+        <div
+          className={`mx-auto flex max-w-3xl items-center gap-2 bg-white px-3 transition focus-within:ring-blue-200 ${
+            dashboardSpec
+              ? 'rounded-2xl border border-slate-200 py-2 focus-within:border-blue-400'
+              : 'h-16 rounded-full shadow-[0_10px_30px_rgba(15,23,42,0.14)] ring-1 ring-slate-200/70'
+          }`}
+        >
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={isUploading}
-            className="rounded-lg p-2 text-slate-500 transition hover:bg-white hover:text-slate-900 disabled:opacity-40"
+            className={`shrink-0 text-slate-900 transition hover:bg-slate-100 disabled:opacity-40 ${
+              dashboardSpec
+                ? 'rounded-lg p-2 text-slate-500 hover:text-slate-900'
+                : 'flex h-11 w-11 items-center justify-center rounded-full'
+            }`}
             title="Attach data file"
           >
-            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v14m7-7H5" />
+            <svg className={dashboardSpec ? 'h-4 w-4' : 'h-7 w-7'} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={dashboardSpec ? 2 : 1.8} d="M12 5v14m7-7H5" />
             </svg>
           </button>
           <input
@@ -455,17 +496,23 @@ export default function HomePage() {
             onKeyDown={(event) => {
               if (event.key === 'Enter') handleSendMessage(inputValue);
             }}
-            placeholder="Ask the AI to analyze your data..."
-            className="min-w-0 flex-1 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400"
+            placeholder={dashboardSpec ? 'Ask the AI to analyze your data...' : 'Hỏi Gemini'}
+            className={`min-w-0 flex-1 bg-transparent text-slate-900 outline-none placeholder:text-slate-500 ${
+              dashboardSpec ? 'text-sm' : 'text-base sm:text-lg'
+            }`}
           />
           <button
             type="button"
             disabled={isProcessing || !inputValue.trim()}
             onClick={() => handleSendMessage(inputValue)}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-600 text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
+            className={`flex shrink-0 items-center justify-center rounded-full text-white transition disabled:cursor-not-allowed disabled:opacity-40 ${
+              dashboardSpec
+                ? 'h-9 w-9 bg-blue-600 hover:bg-blue-700'
+                : 'h-11 w-11 bg-slate-900 hover:bg-slate-800'
+            }`}
             title="Send"
           >
-            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className={dashboardSpec ? 'h-4 w-4' : 'h-5 w-5'} fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12h14m-6-6l6 6-6 6" />
             </svg>
           </button>
@@ -515,128 +562,137 @@ export default function HomePage() {
       )}
 
       {!hasStarted ? (
-        <main className="flex min-h-0 flex-1 flex-col bg-white">
-          <header className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-            <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm">
-                <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 19h16M7 16V9m5 7V5m5 11v-4" />
-                </svg>
-              </div>
-              <div>
-                <h1 className="text-base font-semibold text-slate-900">AI Dashboard Generator</h1>
-                <p className="text-xs text-slate-500">Upload data, ask a question, get a dashboard.</p>
-              </div>
-            </div>
+        <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[radial-gradient(circle_at_50%_52%,#cfe9ff_0%,#edf7ff_36%,#ffffff_72%)]">
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="absolute right-5 top-5 rounded-full p-2 text-slate-800 transition hover:bg-white/70"
+            title="Upload data file"
+          >
+            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.82-2.82l8.48-8.49" />
+            </svg>
+          </button>
 
-            <div className="relative" ref={dropdownRef}>
-              <button
-                type="button"
-                onClick={() => setShowModelDropdown((open) => !open)}
-                className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-              >
-                {modelLabel}
-                <svg className="h-4 w-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                </svg>
-              </button>
+          <section className="mx-auto flex w-full max-w-4xl flex-1 flex-col items-center justify-center px-5 pb-28 pt-16 text-center sm:pb-36">
+            <h1 className="text-3xl font-normal tracking-normal text-slate-900 sm:text-5xl">
+              Let's Cook
+            </h1>
 
-              {showModelDropdown && (
-                <div className="absolute right-0 top-12 z-20 w-56 rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
-                  {MODEL_OPTIONS.map((model) => (
-                    <button
-                      key={model.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedModel(model.id);
-                        setShowModelDropdown(false);
-                      }}
-                      className={`w-full rounded-md px-3 py-2 text-left text-sm transition ${
-                        selectedModel === model.id
-                          ? 'bg-blue-50 font-semibold text-blue-700'
-                          : 'text-slate-700 hover:bg-slate-50'
-                      }`}
-                    >
-                      {model.label}
-                      <span className="ml-2 text-xs text-slate-400">{model.id}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </header>
-
-          <section className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center gap-8 px-5 py-8">
-            <div className="grid items-stretch gap-6 lg:grid-cols-[0.9fr_1.1fr]">
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="flex min-h-80 flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 p-8 text-center transition hover:border-blue-400 hover:bg-blue-50"
-              >
-                <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-sm">
-                  <svg className="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M7 16a4 4 0 01-.88-7.9A5 5 0 1116 6h.5a4.5 4.5 0 011 8.9M12 12v9m0-9l-3 3m3-3l3 3" />
-                  </svg>
-                </div>
-                <p className="text-lg font-semibold text-slate-900">Upload a data file</p>
-                <p className="mt-2 text-sm text-slate-500">CSV, XLSX, or XLS. Drag and drop also works.</p>
-                {localFile && (
-                  <span className="mt-5 max-w-full truncate rounded-lg bg-emerald-100 px-3 py-2 text-sm font-medium text-emerald-800">
-                    {localFile.name}
-                  </span>
-                )}
-              </button>
-
-              <div className="flex min-h-80 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <div>
-                  <p className="text-sm font-semibold text-slate-900">Start with a request</p>
-                  <div className="mt-4 grid gap-2">
-                    {[
-                      'Create a dashboard from my file',
-                      'Show revenue trends and customer segments',
-                      'Build a report with charts and insights',
-                    ].map((prompt) => (
-                      <button
-                        key={prompt}
-                        type="button"
-                        onClick={() => handleSendMessage(prompt)}
-                        className="rounded-lg border border-slate-200 px-3 py-2 text-left text-sm text-slate-700 transition hover:border-blue-300 hover:bg-blue-50"
-                      >
-                        {prompt}
-                      </button>
-                    ))}
+            <div className="mt-12 w-full max-w-3xl">
+              {(localFile || uploadedFile) && (
+                <div className="mx-auto mb-3 flex max-w-lg items-center justify-between gap-3 rounded-full border border-emerald-200 bg-white/85 px-4 py-2 text-sm text-emerald-800 shadow-sm">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <svg className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    <span className="truncate font-medium">{(localFile || uploadedFile)?.name}</span>
+                    {isUploading && <span className="shrink-0 text-emerald-600">(uploading...)</span>}
                   </div>
-                </div>
-
-                <div className="mt-6 flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 focus-within:border-blue-400 focus-within:bg-white">
-                  <input
-                    type="text"
-                    value={inputValue}
-                    onChange={(event) => setInputValue(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') handleSendMessage(inputValue);
-                    }}
-                    placeholder="Ask the AI to analyze your data..."
-                    className="min-w-0 flex-1 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400"
-                  />
                   <button
                     type="button"
-                    disabled={!inputValue.trim()}
-                    onClick={() => handleSendMessage(inputValue)}
-                    className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-600 text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
-                    title="Send"
+                    onClick={handleRemoveFile}
+                    className="rounded-full p-1 text-emerald-700 transition hover:bg-emerald-100"
+                    title="Remove file"
                   >
                     <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12h14m-6-6l6 6-6 6" />
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                     </svg>
                   </button>
                 </div>
+              )}
+
+              <div className="flex h-20 items-center gap-3 rounded-full bg-white px-5 text-left shadow-[0_10px_30px_rgba(15,23,42,0.14)] ring-1 ring-slate-200/70 transition focus-within:ring-blue-200 sm:h-20">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isUploading}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-900 transition hover:bg-slate-100 disabled:opacity-40"
+                  title="Upload data file"
+                >
+                  <svg className="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 5v14m7-7H5" />
+                  </svg>
+                </button>
+
+                <input
+                  type="text"
+                  value={inputValue}
+                  disabled={isProcessing || isUploading}
+                  onChange={(event) => setInputValue(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') handleSendMessage(inputValue);
+                  }}
+                  placeholder="Hỏi Gemini"
+                  className="min-w-0 flex-1 bg-transparent text-lg text-slate-900 outline-none placeholder:text-slate-500"
+                />
+
+                <div className="relative shrink-0" ref={dropdownRef}>
+                  <button
+                    type="button"
+                    onClick={() => setShowModelDropdown((open) => !open)}
+                    className="hidden items-center gap-2 rounded-full px-3 py-2 text-base font-medium text-slate-900 transition hover:bg-slate-100 sm:flex"
+                    title={modelLabel}
+                  >
+                    {compactModelLabel}
+                    <svg className="h-5 w-5 text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </button>
+
+                  {showModelDropdown && (
+                    <div className="absolute right-0 top-12 z-20 w-60 rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
+                      {MODEL_OPTIONS.map((model) => (
+                        <button
+                          key={model.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedModel(model.id);
+                            setShowModelDropdown(false);
+                          }}
+                          className={`w-full rounded-lg px-3 py-2 text-left text-sm transition ${
+                            selectedModel === model.id
+                              ? 'bg-blue-50 font-semibold text-blue-700'
+                              : 'text-slate-700 hover:bg-slate-50'
+                          }`}
+                        >
+                          {model.label}
+                          <span className="ml-2 text-xs text-slate-400">{model.id}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {inputValue.trim() ? (
+                  <button
+                    type="button"
+                    disabled={isProcessing}
+                    onClick={() => handleSendMessage(inputValue)}
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-900 text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+                    title="Send"
+                  >
+                    <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M5 12h14m-6-6l6 6-6 6" />
+                    </svg>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-900 transition hover:bg-slate-100"
+                    title="Voice input"
+                  >
+                    <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 18.5a5 5 0 005-5V11m-10 2.5a5 5 0 0010 0M12 3a3 3 0 00-3 3v7a3 3 0 006 0V6a3 3 0 00-3-3zm0 15.5V22m-4 0h8" />
+                    </svg>
+                  </button>
+                )}
               </div>
             </div>
           </section>
         </main>
       ) : !dashboardSpec ? (
-        <main className="mx-auto flex h-screen w-full max-w-3xl flex-col border-x border-slate-200 bg-white">
+        <main className="flex h-screen w-full flex-col">
           {chatPanel}
         </main>
       ) : (
