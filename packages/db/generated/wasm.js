@@ -186,7 +186,7 @@ const config = {
       "value": "prisma-client-js"
     },
     "output": {
-      "value": "E:\\DS_471\\packages\\db\\generated\\index.ts",
+      "value": "E:\\DS_471\\packages\\db\\generated",
       "fromEnvVar": null
     },
     "config": {
@@ -204,9 +204,10 @@ const config = {
     "isCustomOutput": true
   },
   "relativeEnvPaths": {
-    "rootEnvPath": null
+    "rootEnvPath": "../.env",
+    "schemaEnvPath": "../.env"
   },
-  "relativePath": "../../prisma",
+  "relativePath": "../prisma",
   "clientVersion": "6.19.3",
   "engineVersion": "c2990dca591cba766e3b7ef5d9e8a84796e47ab7",
   "datasourceNames": [
@@ -222,8 +223,8 @@ const config = {
       }
     }
   },
-  "inlineSchema": "generator client {\n  provider = \"prisma-client-js\"\n  output   = \"../generated/index.ts\"\n}\n\ndatasource db {\n  provider = \"postgresql\"\n  url      = env(\"DATABASE_URL\")\n}\n\nenum TaskType {\n  chat\n  dashboard\n}\n\nenum MessageRole {\n  user\n  assistant\n  tool\n  compact\n}\n\nmodel Task {\n  id        String   @id @default(cuid())\n  userId    String\n  type      TaskType\n  title     String\n  createdAt DateTime @default(now())\n  updatedAt DateTime @updatedAt\n\n  messages  Message[]\n  artifacts Artifact[]\n\n  @@index([userId])\n}\n\nmodel Message {\n  id        String      @id @default(cuid())\n  taskId    String\n  role      MessageRole\n  content   String?\n  thinking  String?\n  parentId  String?\n  createdAt DateTime    @default(now())\n\n  task       Task            @relation(fields: [taskId], references: [id], onDelete: Cascade)\n  parent     Message?        @relation(\"MessageTree\", fields: [parentId], references: [id])\n  children   Message[]       @relation(\"MessageTree\")\n  activities AgentActivity[]\n\n  @@index([taskId])\n  @@index([parentId])\n}\n\nmodel Artifact {\n  id        String   @id @default(cuid())\n  taskId    String\n  messageId String?\n  name      String\n  content   String\n  createdAt DateTime @default(now())\n  updatedAt DateTime @updatedAt\n\n  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)\n\n  @@unique([taskId, name])\n  @@index([taskId])\n}\n\nmodel AgentActivity {\n  id          String   @id @default(cuid())\n  messageId   String\n  agentCallId String\n  agentName   String\n  activities  Json     @default(\"[]\")\n  status      String?\n  summary     String?\n  createdAt   DateTime @default(now())\n\n  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)\n\n  @@index([messageId])\n}\n",
-  "inlineSchemaHash": "bc2811e90e3a317d1c82239c5e6a163c245c7d11ac64c5d7094eaac4a481a40c",
+  "inlineSchema": "generator client {\n  provider = \"prisma-client-js\"\n  output   = \"../generated\"\n}\n\ndatasource db {\n  provider = \"postgresql\"\n  url      = env(\"DATABASE_URL\")\n}\n\nenum TaskType {\n  chat\n  dashboard\n}\n\nenum MessageRole {\n  user\n  assistant\n  tool\n  compact\n}\n\nmodel Task {\n  id        String   @id @default(cuid())\n  userId    String\n  type      TaskType\n  title     String\n  createdAt DateTime @default(now())\n  updatedAt DateTime @updatedAt\n\n  messages  Message[]\n  artifacts Artifact[]\n\n  @@index([userId])\n}\n\nmodel Message {\n  id        String      @id @default(cuid())\n  taskId    String\n  role      MessageRole\n  content   String?\n  thinking  String?\n  parentId  String?\n  createdAt DateTime    @default(now())\n\n  task       Task            @relation(fields: [taskId], references: [id], onDelete: Cascade)\n  parent     Message?        @relation(\"MessageTree\", fields: [parentId], references: [id])\n  children   Message[]       @relation(\"MessageTree\")\n  activities AgentActivity[]\n\n  @@index([taskId])\n  @@index([parentId])\n}\n\nmodel Artifact {\n  id        String   @id @default(cuid())\n  taskId    String\n  messageId String?\n  name      String\n  content   String\n  createdAt DateTime @default(now())\n  updatedAt DateTime @updatedAt\n\n  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)\n\n  @@unique([taskId, name])\n  @@index([taskId])\n}\n\nmodel AgentActivity {\n  id          String   @id @default(cuid())\n  messageId   String\n  agentCallId String\n  agentName   String\n  activities  Json     @default(\"[]\")\n  status      String?\n  summary     String?\n  createdAt   DateTime @default(now())\n\n  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)\n\n  @@index([messageId])\n}\n",
+  "inlineSchemaHash": "5a442c31ab7ec582b3bb82e384baba342b4b096468d6ef6a6666288b07d51acd",
   "copyEngine": true
 }
 config.dirname = '/'

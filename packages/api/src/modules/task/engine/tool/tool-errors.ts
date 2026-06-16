@@ -24,3 +24,20 @@ export function isAbortError(err: unknown): boolean {
 export function errResult(message: string): string {
   return `Error: ${message}`;
 }
+
+/**
+ * Format a "tool not found" or "tool not activated" error.
+ */
+export function formatToolNotFoundError(
+  toolName: string,
+  availableNames: string[],
+  notActivated: boolean,
+): string {
+  const suffix = notActivated
+    ? ` Tool "${toolName}" exists but is not active. Call get_tool("${toolName}") to activate it.`
+    : '';
+  return errorEnvelope(
+    `Tool "${toolName}" not found.${suffix} Available: ${availableNames.join(', ')}`,
+    'ToolNotFound',
+  );
+}

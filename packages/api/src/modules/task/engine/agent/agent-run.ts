@@ -3,7 +3,7 @@ import type { LLMMessage, LLMTool } from '../../../../lib/llm/types';
 import type { PrismaClient } from '@ds471/db';
 import { composeAbortSignals } from '../tool/abort-signals';
 import { LoopDetector } from '../tool/loop-detection';
-import { ReadCache } from '../tool/tool-cache';
+import { createReadCache } from '../tool/tool-cache';
 import { errorEnvelope } from '../tool/tool-errors';
 import { executeTool } from '../tool/tool-execute';
 import { partitionBatches } from '../tool/tool-registry';
@@ -22,6 +22,7 @@ export interface AgentRunInput {
   agentPrompt?: string;
   task: string;
   skillNames?: string[];
+  skills?: string[];
   maxTurns?: number;
   maxTokens?: number;
   temperature?: number;
@@ -49,6 +50,8 @@ const SUBAGENT_TIMEOUT_MS = 1_080_000; // 18 minutes
 const MAX_OUTPUT_TOKENS_RECOVERY_LIMIT = 3;
 
 export async function agentRun(input: AgentRunInput): Promise<AgentRunResult> {
+  const agentLabel = input.agentPrompt?.split('\n')[0]?.slice(0, 60) ?? 'agent';
+  console.log(`[agent] 🚀 starting: ${agentLabel} (maxTurns: ${input.maxTurns ?? SUBAGENT_MAX_TURNS})`);
   const {
     agentPrompt,
     sessionPrompt,
@@ -93,7 +96,7 @@ export async function agentRun(input: AgentRunInput): Promise<AgentRunResult> {
 
   let maxOutputTokensRecoveryCount = 0;
   const loopDetector = new LoopDetector();
-  const readCache = new ReadCache();
+  const readCache = createReadCache();
   let actualIterations = 0;
 
   const agentAbort = new AbortController();
@@ -110,6 +113,7 @@ export async function agentRun(input: AgentRunInput): Promise<AgentRunResult> {
   try {
     for (let iteration = 0; iteration < iterationLimit; iteration++, actualIterations++) {
       if (iteration > 0) messages[0] = buildContextMsg();
+      if (iteration % 5 === 0) console.log(`[agent] ── iteration ${iteration + 1}/${iterationLimit} ──`);
       if (agentAbort.signal.aborted) {
         if (timedOut) {
           finalOutput =
@@ -142,6 +146,8 @@ export async function agentRun(input: AgentRunInput): Promise<AgentRunResult> {
             onEvent?.({ type: 'text_delta', delta: chunk.delta });
           } else if (chunk.type === 'tool_use') {
             iterToolCalls.push({ id: chunk.id, name: chunk.name, args: chunk.args });
+            const argsPreview = JSON.stringify(chunk.args).slice(0, 150);
+            console.log(`[agent] 🔧 tool_call: ${chunk.name}(${argsPreview})`);
             onEvent?.({
               type: 'tool',
               toolName: chunk.name,
@@ -197,7 +203,7 @@ export async function agentRun(input: AgentRunInput): Promise<AgentRunResult> {
 
       const toolResultMsgs: LLMMessage[] = [];
       const resultsMap = new Map<string, string>();
-      const toolSignal = composeAbortSignals([signal, agentAbort.signal]);
+      const toolSignal = composeAbortSignals(signal, agentAbort.signal);
 
       const runOneTool = async (tc: {
         id: string;
@@ -211,6 +217,21 @@ export async function agentRun(input: AgentRunInput): Promise<AgentRunResult> {
             'ToolNotFound',
           );
         }
+        // Wire emit so tools like write_file can forward file_artifact events
+        // through onEvent back to the parent spawn_agent handler.
+        // Only file_artifact events are expected from subagent tools — the
+        // spawn-agent handler in turn emits them to the main SSE stream.
+        const toolEmit = (event: import('../types').MainStreamEvent) => {
+          if (event.type === 'file_artifact') {
+            onEvent?.({
+              type: 'file_artifact',
+              id: event.id,
+              name: event.name,
+              content: event.content,
+              messageId: event.messageId,
+            });
+          }
+        };
         return executeTool(
           handler,
           tc.args,
@@ -224,6 +245,7 @@ export async function agentRun(input: AgentRunInput): Promise<AgentRunResult> {
             callId: tc.id,
             readCache,
             artifactBuffer: input.artifactBuffer,
+            emit: toolEmit,
           },
           {
             loopDetector,
@@ -250,6 +272,10 @@ export async function agentRun(input: AgentRunInput): Promise<AgentRunResult> {
       for (const tc of iterToolCalls) {
         toolsUsed.push(tc.name);
         const result = resultsMap.get(tc.id) ?? 'Tool result missing';
+        // Log tool result
+        const isErr = result.startsWith('Error:') || result.includes('"error"');
+        const resultPreview = result.slice(0, 200).replace(/\n/g, ' ');
+        console.log(`[agent] ${isErr ? '❌' : '✅'} ${tc.name} result: ${resultPreview}${result.length > 200 ? '...' : ''}`);
         const truncated =
           result.length > 100_000
             ? `${result.slice(0, 100_000)}\n[TRUNCATED — result exceeded 100k chars]`
@@ -280,5 +306,6 @@ export async function agentRun(input: AgentRunInput): Promise<AgentRunResult> {
     signal?.removeEventListener('abort', onParentAbort);
   }
 
+  console.log(`[agent] done — iterations: ${actualIterations}, timedOut: ${timedOut}, output: ${(finalOutput ?? '').slice(0, 120).replace(/\n/g, ' ')}`);
   return { output: finalOutput, toolsUsed, iterations: actualIterations, timedOut };
 }

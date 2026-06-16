@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@ds471/db';
+import type { PrismaClient, Prisma } from '@ds471/db';
 import { MessageRole } from '@ds471/db';
 import { createLLMClient, getLLMModel } from '../../../../lib/llm/index';
 import { buildHistory } from './build-history';
@@ -13,7 +13,7 @@ const IDEAL_KEEP = 30;
 interface DbMessage {
   id: string;
   role: string;
-  content: string;
+  content: string | null;
   parentId: string | null;
   thinking?: string | null;
   attachments?: string | null;
@@ -90,7 +90,7 @@ export async function compactHistoryIfNeeded(
       return null;
     }
 
-    const compactMsgId = await prisma.$transaction(async (tx) => {
+    const compactMsgId = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       const created = await tx.message.create({
         data: {
           taskId,

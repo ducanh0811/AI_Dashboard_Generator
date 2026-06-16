@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { TaskType } from '@ds471/db';
 import { parseFrontmatter } from '../../engine/prompt/frontmatter-parser';
 import { readPrompt } from '../../engine/prompt/read-prompt';
 import type { ToolContext, ToolHandler } from '../../engine/types';
@@ -55,8 +54,9 @@ export const setMemory: ToolHandler = {
   displayName: 'Set Memory',
   description:
     "Read or update this task's state (type, phase, title, context). " +
-    'Call immediately when user intent is clear to register type + phase — the tool returns workflow instructions to follow. ' +
-    'Only pass fields that change — existing values are preserved. ' +
+    'On first call, provide type + phase to register intent and receive workflow instructions. ' +
+    'On subsequent calls, only pass fields that change — omit type/phase for context-only updates. ' +
+    'Workflow instructions are returned only on phase transitions, not on every call. ' +
     'Phase transitions are one-way and enforced server-side.',
   parameters: {
     type: 'object',
@@ -64,12 +64,15 @@ export const setMemory: ToolHandler = {
       type: {
         type: 'string',
         enum: ['chat', 'dashboard'],
-        description: 'Task type. dashboard is for AI-generated dashboards.',
+        description:
+          'Task type. Required on first call to register intent. ' +
+          'dashboard is for AI-generated dashboards.',
       },
       phase: {
         type: 'string',
         description:
-          'Workflow to activate. ' +
+          'Workflow phase to transition to. ' +
+          'Required to change phase; omit if only updating title/context. ' +
           'chat: create-chat → create-dashboard. ' +
           'dashboard: create-dashboard → edit-dashboard.',
       },
@@ -82,7 +85,7 @@ export const setMemory: ToolHandler = {
         description: '1-2 sentences summarizing the task goal',
       },
     },
-    required: ['type', 'phase', 'title', 'context'],
+    required: [],
   },
 
   async execute(args, ctx: ToolContext) {
@@ -112,14 +115,19 @@ export const setMemory: ToolHandler = {
           : prevType;
 
     const resolvedPhase = input.phase ?? prevPhase;
-    if (resolvedPhase !== prevPhase) {
+    const phaseChanged = resolvedPhase !== prevPhase;
+    if (phaseChanged) {
       const allowed = ALLOWED_TRANSITIONS[prevPhase] ?? [];
       if (!allowed.includes(resolvedPhase)) {
         const allowedStr = allowed.length > 0 ? allowed.join(', ') : 'none (terminal state)';
+        console.log(`[set_memory] ❌ transition blocked: "${prevPhase || 'empty'}" → "${resolvedPhase}" (allowed: ${allowedStr})`);
         return errResult(
           `Transition "${prevPhase || 'empty'}" → "${resolvedPhase}" is not allowed. Allowed: ${allowedStr}.`,
         );
       }
+      console.log(`[set_memory] 🔄 phase transition: "${prevPhase || 'empty'}" → "${resolvedPhase}" (type: ${resolvedType ?? 'unset'})`);
+    } else {
+      console.log(`[set_memory] 📝 memory update: type=${resolvedType ?? 'unset'}, phase=${resolvedPhase}, title=${input.title ?? '(unchanged)'}, context=${(input.context ?? '').slice(0, 80)}`);
     }
 
     const merged = {
@@ -151,7 +159,11 @@ export const setMemory: ToolHandler = {
       ctx.artifactBuffer.set('memory.md', { id, content });
     }
 
-    if (resolvedPhase && resolvedType) {
+    // Only return workflow instructions on phase transition — not on every call.
+    // The workflow is already injected into the system context via injectWorkflow(),
+    // so returning it here on non-transition calls floods the context and causes
+    // the LLM to re-follow the same workflow, triggering LoopDetector.
+    if (phaseChanged && resolvedPhase && resolvedType) {
       if (hasPathSeparator(resolvedPhase) || hasPathSeparator(resolvedType)) {
         console.warn('memory.path_traversal_blocked', { taskId: ctx.taskId, resolvedType, resolvedPhase });
         return errResult('Invalid phase or type.');
@@ -165,6 +177,9 @@ export const setMemory: ToolHandler = {
       );
     }
 
-    return `Memory updated — type: ${merged.type ?? 'unset'}, phase: ${merged.phase ?? 'unset'}.`;
+    const parts: string[] = [`Memory updated — type: ${merged.type ?? 'unset'}, phase: ${merged.phase ?? 'unset'}.`];
+    if (phaseChanged) parts.push(`Phase transitioned: ${prevPhase || '(empty)'} → ${resolvedPhase}.`);
+    if (!phaseChanged && Object.keys(input).length > 0) parts.push('No phase change — workflow unchanged.');
+    return parts.join(' ');
   },
 };

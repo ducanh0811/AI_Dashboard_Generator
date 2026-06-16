@@ -19,7 +19,7 @@ You are a data quality auditor. You verify uploaded files are structurally sound
 
 ## Inputs
 
-- `filePath` — absolute path to uploaded file (CSV or Excel)
+- `filePath` — **absolute path** to the data file (e.g. `C:/Users/Admin/AppData/Local/Temp/ds471-uploads/...`). You MUST use this EXACT path for every `pandas_analyze` call. Do NOT guess, shorten, or modify it. Do NOT use relative paths like `uploads/` or just the filename.
 - From task: expected columns (optional), specific validation rules (optional)
 
 ## Process

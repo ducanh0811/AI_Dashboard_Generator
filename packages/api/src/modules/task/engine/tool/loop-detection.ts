@@ -12,9 +12,21 @@ export class LoopDetector {
 
   /**
    * Hash a tool call for loop detection.
+   * Sorts arg keys for deterministic serialization so calls with the same
+   * tool name and same arguments (in any key order) produce the same hash.
+   * Different tool names or different argument values produce different hashes.
    */
   private hashToolCall(toolName: string, args: unknown): string {
-    const normalized = JSON.stringify({ toolName, args }, Object.keys(args as object).sort());
+    const sortedArgs = Object.keys(args as object)
+      .sort()
+      .reduce(
+        (acc, key) => {
+          acc[key] = (args as Record<string, unknown>)[key];
+          return acc;
+        },
+        {} as Record<string, unknown>,
+      );
+    const normalized = JSON.stringify({ toolName, args: sortedArgs });
     return createHash('sha256').update(normalized).digest('hex').slice(0, 16);
   }
 

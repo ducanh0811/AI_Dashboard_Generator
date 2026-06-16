@@ -1,5 +1,5 @@
-import { readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { readdirSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { parseFrontmatter } from './frontmatter-parser';
 import { readPrompt, TASK_MODULE_ROOT } from './read-prompt';
 
@@ -48,7 +48,7 @@ export function loadAgentRegistry(): Map<string, AgentDefinition> {
   const files = walkDir(AGENT_DIR);
 
   for (const file of files) {
-    const content = readPrompt(file.replace(TASK_MODULE_ROOT + '/', ''));
+    const content = readPrompt(relative(TASK_MODULE_ROOT, file));
     if (!content) continue;
 
     const { frontmatter, body } = parseFrontmatter(content);

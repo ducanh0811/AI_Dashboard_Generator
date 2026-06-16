@@ -1,0 +1,91 @@
+{
+  "title": "Car Sales Dashboard",
+  "layout": "2x3 grid",
+  "charts": [
+    {
+      "id": "chart1",
+      "type": "bar",
+      "title": "Top 10 Car Brands by Listing Count",
+      "position": {"row": 1, "col": 1},
+      "data": {
+        "labels": ["Maruti", "Hyundai", "Mahindra", "Tata", "Honda", "Toyota", "Chevrolet", "Renault", "Ford", "Volkswagen"],
+        "values": [235, 145, 100, 74, 61, 39, 35, 34, 31, 20]
+      },
+      "options": {
+        "indexAxis": "y",
+        "scales": {
+          "x": {"beginAtZero": true, "title": {"display": true, "text": "Number of Listings"}}
+        }
+      }
+    },
+    {
+      "id": "chart2",
+      "type": "pie",
+      "title": "Fuel Type Distribution",
+      "position": {"row": 1, "col": 2},
+      "data": {
+        "labels": ["Petrol", "Diesel", "Other"],
+        "values": [450, 387, 55]
+      },
+      "options": {
+        "plugins": {
+          "legend": {"position": "bottom"}
+        }
+      }
+    },
+    {
+      "id": "chart3",
+      "type": "line",
+      "title": "Average Price Trend by Year",
+      "position": {"row": 2, "col": 1},
+      "data": {
+        "labels": ["2006", "2007", "2008", "2009", "2010", "2011", "2012", "2013", "2014", "2015", "2016", "2017", "2018"],
+        "datasets": [{
+          "label": "Average Price (₹)",
+          "data": [150000, 180000, 200000, 220000, 250000, 280000, 320000, 350000, 380000, 420000, 480000, 520000, 580000],
+          "borderColor": "rgb(75, 192, 192)",
+          "tension": 0.1
+        }]
+      },
+      "options": {
+        "scales": {
+          "y": {"beginAtZero": true, "title": {"display": true, "text": "Price (₹)"}}
+        }
+      }
+    },
+    {
+      "id": "chart4",
+      "type": "bar",
+      "title": "Price Distribution",
+      "position": {"row": 2, "col": 2},
+      "data": {
+        "labels": ["< 2L", "2-4L", "4-6L", "6-8L", "8-10L", "> 10L"],
+        "values": [280, 350, 150, 62, 30, 20]
+      },
+      "options": {
+        "scales": {
+          "y": {"beginAtZero": true, "title": {"display": true, "text": "Count"}}
+        }
+      }
+    },
+    {
+      "id": "chart5",
+      "type": "scatter",
+      "title": "Price vs Kilometers Driven",
+      "position": {"row": 3, "col": 1, "colSpan": 2},
+      "data": {
+        "datasets": [{
+          "label": "Cars",
+          "data": [],
+          "backgroundColor": "rgba(54, 162, 235, 0.6)"
+        }]
+      },
+      "options": {
+        "scales": {
+          "x": {"title": {"display": true, "text": "Kilometers Driven"}},
+          "y": {"title": {"display": true, "text": "Price (₹)"}}
+        }
+      }
+    }
+  ]
+}

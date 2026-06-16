@@ -1,4 +1,8 @@
-import { PrismaClient } from '../generated/index.js';
+export { PrismaClient, MessageRole, TaskType } from '../generated';
+export type { PrismaClient as PrismaClientType } from '../generated';
+export { Prisma } from '../generated';
+
+import { PrismaClient } from '../generated';
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
