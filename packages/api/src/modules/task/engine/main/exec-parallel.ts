@@ -58,6 +58,14 @@ export async function* execParallel(
     n?.();
   };
 
+  // Wire emit into tool context so tools like write_file can send file_artifact
+  // events that flow through the SSE stream to the client.
+  // Matches the leadzen-lda pattern where toolEmit pushes events into the
+  // shared queue and the drain loop yields them to the SSE stream.
+  const toolEmit = (event: MainStreamEvent) => {
+    enqueue(event);
+  };
+
   let remaining = toolCalls.length;
 
   for (const tc of toolCalls) {
@@ -90,8 +98,8 @@ export async function* execParallel(
           return;
         }
 
-        // Emit tool event for visible tools
-        const ctx: ToolContext = { ...baseCtx, callId: tc.id };
+        // Wire emit so tools can stream events (file_artifact, etc.) to the SSE client
+        const ctx: ToolContext = { ...baseCtx, callId: tc.id, emit: toolEmit };
         const result = await executeTool(handler, tc.args, ctx, {
           loopDetector,
           iteration,

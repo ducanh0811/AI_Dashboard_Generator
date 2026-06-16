@@ -1,10 +1,38 @@
 import type { ToolHandler } from '../types';
+import { readFileTool } from '../../tools/file/read-file';
+import { writeFileTool } from '../../tools/file/write-file';
+import { editFileTool } from '../../tools/file/edit-file';
+import { listFileTool } from '../../tools/file/list-file';
+import { askUserTool } from '../../tools/main/ask-user';
+import { setMemory } from '../../tools/plugin/set-memory';
+import { spawnAgent } from '../../tools/plugin/spawn-agent';
+import { getSkillTool } from '../../tools/plugin/get-skill';
+import { getToolTool } from '../../tools/plugin/get-tool';
+import { pandasAnalyze } from '../../tools/data/pandas-analyze';
 
-const _baseTools: ToolHandler[] = [];
+const _baseTools: ToolHandler[] = [
+  readFileTool,
+  writeFileTool,
+  editFileTool,
+  listFileTool,
+  askUserTool,
+  setMemory,
+  spawnAgent,
+  getSkillTool,
+  getToolTool,
+  pandasAnalyze,
+];
 
 export const MAIN_TOOLS: ToolHandler[] = [..._baseTools];
 
-export const AGENT_TOOLS: ToolHandler[] = [];
+// Agent tools: subset for subagent use — no orchestration tools
+export const AGENT_TOOLS: ToolHandler[] = [
+  readFileTool,
+  writeFileTool,
+  editFileTool,
+  listFileTool,
+  pandasAnalyze,
+];
 
 export const agentToolsMap = new Map(AGENT_TOOLS.map((t) => [t.name, t]));
 
@@ -22,11 +50,8 @@ export function resolveTools(
 export const READ_ONLY_TOOLS = new Set([
   'read_file',
   'list_file',
-  'search_web',
-  'fetch_web',
   'get_skill',
   'get_tool',
-  'grep_reference',
   'pandas_analyze',
 ]);
 
@@ -35,12 +60,7 @@ export const ASK_BYPASS = new Set([...READ_ONLY_TOOLS, 'ask_user', 'spawn_agent'
 export const VISIBLE_TOOLS = new Set([
   'write_file',
   'edit_file',
-  'search_web',
-  'fetch_web',
   'spawn_agent',
-  'spawn_task',
-  'generate_image',
-  'edit_image',
   'ask_user',
 ]);
 

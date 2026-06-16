@@ -1,7 +1,7 @@
 ---
 name: dashboard-designer
 description: Design dashboard layout and specify chart types based on analysis findings and user requirements.
-tools: read_file, write_file
+tools: pandas_analyze, read_file, write_file
 maxTurns: 15
 ---
 

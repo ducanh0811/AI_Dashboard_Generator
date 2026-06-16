@@ -20,77 +20,38 @@ If file provided → Proceed to Step 1
 
 ---
 
-## Step 1: Validate Data
-
-**Action:** Call `spawn_agent` with:
-- `agent: "data-validator"`
-- `description: "Validate uploaded data file for structure and quality"`
-- `task: "Validate {filePath} for dashboard generation"`
-
-**What it does:**
-- Verifies file format (CSV/Excel)
-- Checks column structure and data types
-- Reports missing values and quality issues
-- Provides ready/not-ready verdict
-
-**Gate:** Wait for agent to complete. Review validation report:
-- If "Ready: Yes" → Proceed to Step 2
-- If "Ready: No" → Share issues with user, ask for corrected file
-
----
-
-## Step 2: Analyze Data
-
-**Action:** Call `spawn_agent` with:
-- `agent: "data-analyzer"`
-- `description: "Explore data and recommend visualizations"`
-- `task: "Analyze {filePath} and recommend charts for dashboard"`
-
-**What it does:**
-- Performs univariate and bivariate analysis
-- Finds insights with supporting statistics
-- Recommends specific chart types with column mappings
-
-**Gate:** Wait for agent to complete. Review analysis report:
-- Must have at least 3 key findings
-- Must have chart recommendations with specific columns
-- If findings are weak (e.g., "no patterns found") → inform user, ask if they want to proceed
-
----
-
-## Step 3: Design Dashboard
+## Step 1: Design Dashboard
 
 **Action:** Call `spawn_agent` with:
 - `agent: "dashboard-designer"`
-- `description: "Design dashboard layout and chart specifications"`
-- `task: "Design dashboard based on analysis from Step 2"`
+- `task: "Design dashboard layout and chart specs for {filePath}. First run pandas_analyze with operation 'info' to see columns and row count, then 'nulls' to find columns with too many missing values. Skip columns with >50% nulls. Then run 'describe' to understand numeric distributions. Design charts only from usable columns."`
 
-**Include in task:**
-- User's visualization questions (if any)
-- Analysis report from Step 2
-- Preferred dashboard title (if user specified)
+**IMPORTANT:** Each agent runs in its own context — it cannot see conversation history or other agents' outputs. When calling the next agent, you MUST include the previous agent's key results in the `task` field.
 
 **What it does:**
-- Selects chart types based on data characteristics
-- Plans layout (KPIs → trends → breakdowns)
-- Generates dashboard JSON specification
+1. Runs `pandas_analyze` with `operation: "info"` → sees all columns, row count, dtypes
+2. Runs `pandas_analyze` with `operation: "nulls"` → identifies columns with missing data
+3. Skips columns with >50% null values — do NOT use these in charts
+4. For usable columns, runs `pandas_analyze` with `operation: "describe"` → understands distributions
+5. Selects chart types based on what the data actually supports
+6. Generates dashboard JSON specification using only usable columns
 
 **Gate:** Wait for agent to complete. Review design spec:
 - Must have valid JSON with title, layout, charts array
 - Each chart must have type, data columns, options
+- Charts must reference columns that exist and are usable (not dropped)
 - If design is incomplete → ask agent to revise
 
 ---
 
-## Step 4: Generate Dashboard JSON
+## Step 2: Generate Dashboard JSON
 
 **Action:** Call `spawn_agent` with:
 - `agent: "dashboard-builder"`
-- `description: "Generate Chart.js specs from dashboard design"`
-- `task: "Build Chart.js specs from design, fill with actual data from {filePath}"`
+- `task: "Build Chart.js JSON specs for interactive dashboard. Data file: {filePath}. Dashboard design: {include design spec from Step 1}"`
 
 **Include in task:**
-- Dashboard spec from Step 3
+- Complete design specification from Step 1
 - Source data file path
 
 **What it does:**
@@ -106,7 +67,7 @@ If file provided → Proceed to Step 1
 
 ---
 
-## Step 5: Transition to Edit Phase
+## Step 3: Transition to Edit Phase
 
 **Action:** Call `set_memory` with `phase: "edit-dashboard"`.
 
@@ -135,8 +96,6 @@ What would you like to do?
 | Error | Action |
 |-------|--------|
 | File upload fails | Ask user to retry or check file format |
-| data-validator fails | Report specific error, suggest file fix |
-| data-analyzer finds no patterns | Inform user, ask if they want basic charts anyway |
 | dashboard-designer produces invalid spec | Request revision with specific fixes |
 | dashboard-builder cannot extract data | Check column names match, retry |
 
@@ -144,8 +103,12 @@ What would you like to do?
 
 ## Rules
 
-- DO NOT proceed to next step without completing current step's gate
 - DO NOT skip agent calls — each agent has specialized role
-- DO share intermediate reports with user (validation, analysis)
-- DO wait for user confirmation if data quality issues found
-- DO NOT generate dashboard from unvalidated data
+- DO share intermediate reports with user (design spec)
+- DO create the dashboard regardless of data quality — skip bad columns, use what works
+- DO NOT block dashboard creation because data has issues — work around them:
+  - Column with >50% nulls → skip it entirely
+  - Column has wrong dtype (string in numeric field) → skip it
+  - Too few rows after filtering → use what's available, note in chart title
+  - All columns bad → tell user the file is unusable and suggest uploading a different one
+- If pandas_analyze fails on a file → report the error to user, do NOT loop or retry endlessly

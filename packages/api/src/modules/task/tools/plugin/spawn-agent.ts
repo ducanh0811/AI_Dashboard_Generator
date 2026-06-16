@@ -107,6 +107,7 @@ export const spawnAgent: ToolHandler = {
     const normalizedPath = ctx.path || childSegment ? `${ctx.path ?? ''}${childSegment}` : undefined;
 
     const agentCallId = ctx.callId ?? randomUUID();
+    console.log(`[spawn_agent] 🚀 ${agentName} starting — task: ${task.slice(0, 120)}...`);
     ctx.emit?.({
       type: 'agent_start',
       callId: agentCallId,
@@ -212,6 +213,8 @@ export const spawnAgent: ToolHandler = {
     const output = result.output;
     const parsed = parseAgentOutput(output);
 
+    console.log(`[spawn_agent] ${parsed.status === 'DONE' ? '✅' : '⚠️'} ${agentName} done — status: ${parsed.status ?? 'none'}, iterations: ${result.iterations}, output: ${output.slice(0, 150).replace(/\n/g, ' ')}...`);
+
     ctx.emit?.({
       type: 'agent_done',
       callId: agentCallId,
@@ -240,7 +243,10 @@ export const spawnAgent: ToolHandler = {
     }
 
     // Return compact summary to avoid context overflow
-    const COMPACT_THRESHOLD = 4_000;
+    // Dashboard design specs and analysis reports routinely exceed 4k chars.
+    // Truncating at 4k would destroy the detailed specs that downstream agents need.
+    // 16k is still well within context budgets but preserves full agent outputs.
+    const COMPACT_THRESHOLD = 16_000;
     if (output.length <= COMPACT_THRESHOLD) return output;
 
     const statusLine = parsed.status ? `**Status:** ${parsed.status}` : null;

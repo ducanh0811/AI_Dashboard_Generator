@@ -55,6 +55,12 @@ export async function POST(req: NextRequest) {
     const buffer = Buffer.from(await file.arrayBuffer());
     await writeFile(filePath, buffer);
 
+    // Normalize to forward slashes for LLM consumption.
+    // Backslashes in Windows paths (C:\Users\...) get mangled by LLMs
+    // when echoed into spawn_agent task strings (\U, \A, \T treated as escapes).
+    // Python and Node.js both accept forward slashes on Windows.
+    const safeFilePath = filePath.replace(/\\/g, '/');
+
     // For CSV files, extract a preview for LLM context
     let context = '';
     if (extension === '.csv') {
@@ -73,7 +79,7 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json({
-      url: filePath,
+      url: safeFilePath,
       name: file.name,
       size: file.size,
       context,

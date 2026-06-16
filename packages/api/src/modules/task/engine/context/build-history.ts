@@ -5,7 +5,7 @@ import { wrapUserInput } from './user-message';
 interface DbMessage {
   id: string;
   role: string;
-  content: string;
+  content: string | null;
   parentId: string | null;
   thinking?: string | null;
   attachments?: string | null;
@@ -24,7 +24,7 @@ export function buildHistory(history: DbMessage[]): LLMMessage[] {
   for (const m of history) {
     if (m.role !== 'tool') continue;
     try {
-      const parsed = JSON.parse(m.content) as { tool_call_id?: string };
+      const parsed = JSON.parse(m.content ?? '') as { tool_call_id?: string };
       if (parsed.tool_call_id) validToolCallIds.add(parsed.tool_call_id);
     } catch {
       /* skip malformed rows */
@@ -36,8 +36,10 @@ export function buildHistory(history: DbMessage[]): LLMMessage[] {
   const droppedToolCallIds = new Set<string>();
 
   for (const m of history) {
+    const content = m.content ?? '';
+
     if (m.role === 'user') {
-      const trimmed = m.content.trimEnd();
+      const trimmed = content.trimEnd();
       if (trimmed.startsWith('<system-reminder>') && trimmed.endsWith('</system-reminder>')) {
         continue;
       }
@@ -58,7 +60,7 @@ export function buildHistory(history: DbMessage[]): LLMMessage[] {
               const urlList = urls.map((u) => `[image: ${u}]`).join(' ');
               if (m.id === currentMsgId) {
                 const blocks: UserContentBlock[] = [
-                  { type: 'text', text: `${wrapUserInput(m.content)}\n${urlList}` },
+                  { type: 'text', text: `${wrapUserInput(content)}\n${urlList}` },
                   ...urls.map((url) => ({
                     type: 'image' as const,
                     source: { type: 'url' as const, url },
@@ -68,7 +70,7 @@ export function buildHistory(history: DbMessage[]): LLMMessage[] {
               } else {
                 messages.push({
                   role: 'user',
-                  content: `${wrapUserInput(m.content)}\n${urlList}`,
+                  content: `${wrapUserInput(content)}\n${urlList}`,
                 });
               }
               continue;
@@ -79,16 +81,16 @@ export function buildHistory(history: DbMessage[]): LLMMessage[] {
         }
       }
 
-      messages.push({ role: 'user', content: wrapUserInput(m.content) });
+      messages.push({ role: 'user', content: wrapUserInput(content) });
       continue;
     }
 
     if (m.role === 'tool') {
       try {
-        const parsed = JSON.parse(m.content) as { tool_call_id?: string; result?: string };
+        const parsed = JSON.parse(content) as { tool_call_id?: string; result?: string };
         if (parsed.tool_call_id) {
           if (droppedToolCallIds.has(parsed.tool_call_id)) continue;
-          const rawResult = parsed.result ?? m.content;
+          const rawResult = parsed.result ?? content;
           const result =
             rawResult.length > 100_000
               ? `${rawResult.slice(0, 100_000)}\n[TRUNCATED — result exceeded 100k chars]`
@@ -103,9 +105,9 @@ export function buildHistory(history: DbMessage[]): LLMMessage[] {
     }
 
     if (m.role === 'assistant') {
-      if (m.content.startsWith('{')) {
+      if (content.startsWith('{')) {
         try {
-          const parsed = JSON.parse(m.content) as {
+          const parsed = JSON.parse(content) as {
             type?: string;
             tool_calls?: unknown[];
             text?: string;
@@ -121,7 +123,7 @@ export function buildHistory(history: DbMessage[]): LLMMessage[] {
               });
               continue;
             }
-            const { thinking, thinkingSignature, redactedThinkingBlocks } = decodeThinking(
+            const { text: thinking, signature: thinkingSignature, redactedThinkingBlocks } = decodeThinking(
               m.thinking,
             );
             messages.push({
@@ -138,10 +140,10 @@ export function buildHistory(history: DbMessage[]): LLMMessage[] {
           // fall through
         }
       }
-      const { thinking, thinkingSignature, redactedThinkingBlocks } = decodeThinking(m.thinking);
+      const { text: thinking, signature: thinkingSignature, redactedThinkingBlocks } = decodeThinking(m.thinking);
       messages.push({
         role: 'assistant',
-        content: m.content,
+        content: content || null,
         thinking,
         thinkingSignature,
         redactedThinkingBlocks,

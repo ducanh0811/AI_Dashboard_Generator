@@ -14,7 +14,7 @@ You are in the terminal edit phase. The dashboard has been created — now refin
 **Action:** Read the existing dashboard JSON file.
 
 ```typescript
-read_file({ filePath: "dashboard-spec.json" })
+read_file({ path: "dashboard-spec.json" })
 ```
 
 **Extract:**
@@ -157,7 +157,7 @@ borderColor: "rgba(239, 68, 68, 1)"
 
 ```typescript
 write_file({
-  filePath: "dashboard-spec.json",
+  path: "dashboard-spec.json",
   content: JSON.stringify(updatedDashboard, null, 2)
 })
 ```

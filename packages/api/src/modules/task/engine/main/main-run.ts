@@ -29,7 +29,7 @@ import { injectWorkflow, loadHistory, remapArtifacts } from './main-helpers';
 const MAX_ITERATIONS = 40;
 const MAX_OUTPUT_TOKENS_RECOVERY_LIMIT = 5;
 const MAX_CONCURRENT_TOOLS = 5;
-const MAX_AGENTS_PER_TURN = 3;
+const MAX_AGENTS_PER_TURN = 6;
 
 export interface MainCtx {
   prisma: PrismaClient;
@@ -175,6 +175,7 @@ Default chat phase. Transition to create-dashboard when user wants to visualize 
   // 3. LLM tool-call loop
   for (let iteration = 0; iteration < MAX_ITERATIONS; iteration++) {
     if (signal?.aborted) return;
+    console.log(`[main] ── iteration ${iteration + 1}/${MAX_ITERATIONS} ──`);
 
     if (iteration > 0) {
       // Refresh memory content if set_memory was called in a previous iteration
@@ -216,6 +217,8 @@ Default chat phase. Transition to create-dashboard when user wants to visualize 
             console.warn('main-run.duplicate_tool_call_id_dropped', { taskId, toolCallId: chunk.id });
           } else {
             iterToolCalls.push({ id: chunk.id, name: chunk.name, args: chunk.args });
+            const argsPreview = JSON.stringify(chunk.args).slice(0, 200);
+            console.log(`[main] 🔧 tool_call: ${chunk.name}(${argsPreview})`);
           }
         } else if (chunk.type === 'done') {
           iterStopReason = chunk.stopReason;
@@ -450,6 +453,10 @@ Default chat phase. Transition to create-dashboard when user wants to visualize 
     for (let i = 0; i < iterToolCalls.length; i++) {
       const tc = iterToolCalls[i]!;
       const result = resultsMap.get(tc.id) ?? JSON.stringify({ error: 'tool result missing' });
+      // Log tool result
+      const isErr = result.startsWith('Error:') || result.includes('"error"');
+      const resultPreview = result.slice(0, 300).replace(/\n/g, ' ');
+      console.log(`[main] ${isErr ? '❌' : '✅'} ${tc.name} result: ${resultPreview}${result.length > 300 ? '...' : ''}`);
       const truncated =
         result.length > 100_000
           ? `${result.slice(0, 100_000)}\n[TRUNCATED — result exceeded 100k chars]`

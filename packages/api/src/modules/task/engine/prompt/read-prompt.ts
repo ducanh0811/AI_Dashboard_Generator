@@ -3,7 +3,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
- * Prompt directory absolute path.
+ * Compute the engine directory from the module's own location.
+ * Uses __dirname in CJS or import.meta.url in ESM — never process.cwd(),
+ * which is unreliable in Next.js (Turbopack may set it to the project root).
  */
 const _here =
   typeof __dirname !== 'undefined' && !__dirname.startsWith('/ROOT')
@@ -13,8 +15,15 @@ const _here =
 /** Engine directory: `<...>/task/engine/` */
 export const ENGINE_DIR = join(_here, '..');
 
+/**
+ * Task module root: `<...>/task/`
+ *
+ * Strategy (matching leadzen-lda):
+ * 1. Default from __dirname / import.meta.url — works in both CJS and ESM.
+ * 2. Fallback: walk upward from process.cwd() looking for a context marker.
+ *    This handles cases where the bundler rewrites __dirname.
+ */
 const DEFAULT_TASK_MODULE_ROOT = join(_here, '..', '..');
-const TASK_ROOT_MARKER = join('context', 'core', 'system', 'system-prompt.md');
 
 function candidateRootsFromCwd(): string[] {
   if (typeof process === 'undefined' || typeof process.cwd !== 'function') {
@@ -35,15 +44,31 @@ function candidateRootsFromCwd(): string[] {
   return roots;
 }
 
-function findTaskModuleRoot(): string {
-  const candidates = [DEFAULT_TASK_MODULE_ROOT, ...candidateRootsFromCwd()];
-  const seen = new Set<string>();
+/** Marker files that confirm we found the task module root */
+const TASK_ROOT_MARKERS = [
+  join('context', 'core', 'system', 'system-prompt.md'),
+  join('context', 'system', 'system-main.md'),
+  join('context', 'plugin', 'agent'),
+];
 
+function findTaskModuleRoot(): string {
+  // 1. Try the default (computed from __dirname) — fastest and most reliable
+  for (const marker of TASK_ROOT_MARKERS) {
+    if (existsSync(join(DEFAULT_TASK_MODULE_ROOT, marker))) {
+      return DEFAULT_TASK_MODULE_ROOT;
+    }
+  }
+
+  // 2. Fallback: walk from process.cwd()
+  const candidates = candidateRootsFromCwd();
+  const seen = new Set<string>();
   for (const candidate of candidates) {
     if (seen.has(candidate)) continue;
     seen.add(candidate);
-    if (existsSync(join(candidate, TASK_ROOT_MARKER))) {
-      return candidate;
+    for (const marker of TASK_ROOT_MARKERS) {
+      if (existsSync(join(candidate, marker))) {
+        return candidate;
+      }
     }
   }
 

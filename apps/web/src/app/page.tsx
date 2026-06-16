@@ -52,7 +52,99 @@ type Toast = {
   type: 'info' | 'error' | 'success';
 };
 
+/** Activity log entry shown in the chat */
+interface ActivityEntry {
+  id: string;
+  timestamp: number;
+  type: 'tool_call' | 'tool_result' | 'agent_start' | 'agent_done' | 'info';
+  label: string;
+  detail?: string;
+  status?: 'running' | 'ok' | 'error';
+}
+
 const acceptedExtensions = ['.csv', '.xlsx', '.xls'];
+
+/**
+ * Aggressively extract a DashboardSpec from the LLM's text response.
+ * Tries multiple strategies since LLMs may output JSON in various formats:
+ * 1. ```dashboard-spec ... ``` code blocks (explicit)
+ * 2. ```json ... ``` blocks containing dashboardId + charts
+ * 3. ``` ... ``` untagged code blocks containing dashboardId + charts
+ * 4. Raw JSON objects embedded in the text (last resort)
+ */
+function extractDashboardSpec(text: string): DashboardSpec | null {
+  const strategies: Array<(t: string) => DashboardSpec | null> = [
+    // Strategy 1: explicit dashboard-spec code blocks
+    (t) => {
+      const m = t.match(/```dashboard-spec\s*\n([\s\S]*?)\n```/);
+      if (!m?.[1]) return null;
+      return parseDashboardJSON(m[1]);
+    },
+    // Strategy 2: json code blocks containing dashboardId
+    (t) => {
+      const blocks = [...t.matchAll(/```json\s*\n([\s\S]*?)\n```/g)].map((m) => m[1]);
+      for (const block of blocks) {
+        const spec = parseDashboardJSON(block);
+        if (spec) return spec;
+      }
+      return null;
+    },
+    // Strategy 3: untagged code blocks containing dashboardId
+    (t) => {
+      const blocks = [...t.matchAll(/```\s*\n([\s\S]*?)\n```/g)].map((m) => m[1]);
+      for (const block of blocks) {
+        const spec = parseDashboardJSON(block);
+        if (spec) return spec;
+      }
+      return null;
+    },
+    // Strategy 4: raw JSON objects in text containing "dashboardId" and "charts"
+    (t) => {
+      // Find substrings that look like dashboard JSON objects
+      const idx = t.indexOf('"dashboardId"');
+      if (idx === -1) return null;
+      // Walk back to find the start of the JSON object
+      let start = t.lastIndexOf('{', idx);
+      if (start === -1) return null;
+      // Try to parse from start, finding the matching closing brace
+      let depth = 0;
+      for (let i = start; i < t.length; i++) {
+        if (t[i] === '{') depth++;
+        else if (t[i] === '}') depth--;
+        if (depth === 0) {
+          const candidate = t.slice(start, i + 1);
+          const spec = parseDashboardJSON(candidate);
+          if (spec) return spec;
+          break;
+        }
+      }
+      return null;
+    },
+  ];
+
+  for (const strategy of strategies) {
+    try {
+      const result = strategy(text);
+      if (result) return result;
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
+/** Parse a string as DashboardSpec JSON — returns null on any failure. */
+function parseDashboardJSON(s: string): DashboardSpec | null {
+  try {
+    const obj = JSON.parse(s);
+    if (obj && typeof obj === 'object' && Array.isArray(obj.charts) && obj.charts.length > 0) {
+      return obj as DashboardSpec;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 /** Available Ollama models — fetched from the running Ollama instance */
 const MODEL_OPTIONS = [
@@ -76,6 +168,8 @@ export default function HomePage() {
   const [toast, setToast] = useState<Toast | null>(null);
   const [streamingText, setStreamingText] = useState('');
   const [taskId, setTaskId] = useState<string | null>(null);
+  const [activityLog, setActivityLog] = useState<ActivityEntry[]>([]);
+  const [showActivityLog, setShowActivityLog] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -176,6 +270,7 @@ export default function HomePage() {
       setInputValue('');
       setIsProcessing(true);
       setStreamingText('');
+      setActivityLog([]);
 
       // Abort any existing stream
       abortRef.current?.abort();
@@ -239,6 +334,102 @@ export default function HomePage() {
               // Sub-agent text — append to streaming output
               assistantText += event.delta as string;
               setStreamingText(assistantText);
+            } else if (event.type === 'main_tool' || event.type === 'agent_tool') {
+              // Tool call — log it
+              const e = event as Record<string, unknown>;
+              const toolName = (e.toolName ?? e.displayName ?? 'unknown') as string;
+              const displayName = (e.displayName ?? toolName) as string;
+              const args = e.args as Record<string, unknown> | undefined;
+              let detail = '';
+              if (args) {
+                // Show key args concisely (skip long values)
+                const keys = Object.keys(args);
+                const parts = keys.slice(0, 5).map((k) => {
+                  const v = args[k];
+                  if (typeof v === 'string' && v.length > 80) return `${k}: "${v.slice(0, 77)}..."`;
+                  return `${k}: ${JSON.stringify(v)}`;
+                });
+                detail = parts.join(', ');
+              }
+              setActivityLog((prev) => [
+                ...prev,
+                {
+                  id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+                  timestamp: Date.now(),
+                  type: 'tool_call',
+                  label: event.type === 'agent_tool'
+                    ? `🤖 agent → ${displayName}`
+                    : `🔧 ${displayName}`,
+                  detail: detail || undefined,
+                  status: 'running',
+                },
+              ]);
+            } else if (event.type === 'main_result' || event.type === 'agent_result') {
+              // Tool result — update matching log entry
+              const e = event as Record<string, unknown>;
+              const result = typeof e.result === 'string' ? e.result : JSON.stringify(e.result ?? '');
+              const isOk = !result.startsWith('Error:');
+              const short = result.length > 150 ? result.slice(0, 147) + '...' : result;
+              setActivityLog((prev) => [
+                ...prev,
+                {
+                  id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+                  timestamp: Date.now(),
+                  type: 'tool_result',
+                  label: isOk ? '✅ result' : '❌ error',
+                  detail: short,
+                  status: isOk ? 'ok' : 'error',
+                },
+              ]);
+            } else if (event.type === 'agent_start') {
+              const e = event as Record<string, unknown>;
+              const name = (e.agentDisplayName ?? e.agentName ?? 'agent') as string;
+              setActivityLog((prev) => [
+                ...prev,
+                {
+                  id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+                  timestamp: Date.now(),
+                  type: 'agent_start',
+                  label: `🚀 ${name}`,
+                  detail: 'starting...',
+                  status: 'running',
+                },
+              ]);
+            } else if (event.type === 'agent_done') {
+              const e = event as Record<string, unknown>;
+              const status = (e.status ?? 'unknown') as string;
+              const summary = (e.summary ?? '') as string;
+              const isOk = status === 'DONE';
+              setActivityLog((prev) => [
+                ...prev,
+                {
+                  id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+                  timestamp: Date.now(),
+                  type: 'agent_done',
+                  label: isOk ? `✅ agent done` : `⚠️ agent ${status}`,
+                  detail: summary || undefined,
+                  status: isOk ? 'ok' : 'error',
+                },
+              ]);
+            } else if (event.type === 'file_artifact') {
+              // Dashboard spec arrives as a file artifact from write_file tool.
+              // Accept any file name containing "dashboard" or ending in "spec.json".
+              const artifact = event as { type: string; name: string; content: unknown };
+              const nameLower = (artifact.name ?? '').toLowerCase();
+              if (nameLower === 'dashboard-spec.json' || nameLower.includes('dashboard') || nameLower.endsWith('spec.json')) {
+                try {
+                  // Content may be a string (normal) or already-parsed object
+                  const raw = typeof artifact.content === 'string'
+                    ? artifact.content
+                    : JSON.stringify(artifact.content);
+                  const parsed = JSON.parse(raw);
+                  if (parsed && typeof parsed === 'object' && Array.isArray(parsed.charts)) {
+                    setDashboardSpec(parsed as DashboardSpec);
+                  }
+                } catch (e) {
+                  console.error('Failed to parse dashboard spec from file_artifact', e);
+                }
+              }
             } else if (event.type === 'stream_error') {
               showToast(event.message as string, 'error');
             }
@@ -248,11 +439,20 @@ export default function HomePage() {
 
         // Finalize: add assistant message
         if (assistantText) {
-          // Strip dashboard-spec code blocks from displayed text
-          const displayText = assistantText.replace(
-            /```dashboard-spec\s*\n[\s\S]*?\n```/g,
-            '[Dashboard generated — see workspace]',
-          );
+          // Aggressive fallback: extract dashboard spec from LLM text when file_artifact
+          // never arrived.  Try multiple strategies to find a dashboard-like JSON object.
+          if (!dashboardSpec) {
+            const extracted = extractDashboardSpec(assistantText);
+            if (extracted) {
+              setDashboardSpec(extracted);
+            }
+          }
+
+          // Strip dashboard-spec / JSON code blocks from displayed text
+          const displayText = assistantText
+            .replace(/```dashboard-spec\s*\n[\s\S]*?\n```/g, '[Dashboard generated — see workspace]')
+            .replace(/```json\s*\n\{[\s\S]*?"dashboardId"[\s\S]*?\n```/g, '[Dashboard generated — see workspace]')
+            .replace(/```html[\s\S]*?```/g, '[Dashboard code — rendering as interactive preview in workspace]');
           setMessages((current) => [...current, { role: 'assistant', content: displayText }]);
         } else if (dashboardSpec) {
           setMessages((current) => [
@@ -277,7 +477,7 @@ export default function HomePage() {
         setStreamingText('');
       }
     },
-    [messages, isProcessing, localFile, uploadedFile, selectedModel],
+    [messages, isProcessing, localFile, uploadedFile, selectedModel, dashboardSpec],
   );
 
   function handleReset() {
@@ -288,6 +488,7 @@ export default function HomePage() {
     setMessages([]);
     setInputValue('');
     setStreamingText('');
+    setActivityLog([]);
     setTaskId(null);
     setShowSidebar(true);
     showToast('Started a new workspace.', 'success');
@@ -409,6 +610,40 @@ export default function HomePage() {
               </div>
             </div>
           ))
+        )}
+
+        {/* Activity log — shows tool calls, agent events */}
+        {activityLog.length > 0 && (
+          <div className="mx-auto w-full max-w-3xl">
+            <button
+              type="button"
+              onClick={() => setShowActivityLog((v) => !v)}
+              className="flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-700 transition"
+            >
+              <svg className={`h-3 w-3 transition-transform ${showActivityLog ? 'rotate-90' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
+              Activity ({activityLog.length})
+            </button>
+            {showActivityLog && (
+              <div className="mt-1.5 max-h-52 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 text-xs">
+                {activityLog.map((entry) => (
+                  <div key={entry.id} className="flex items-start gap-2 border-b border-slate-100 px-3 py-1.5 last:border-b-0">
+                    <span className={`shrink-0 mt-0.5 inline-block h-1.5 w-1.5 rounded-full ${
+                      entry.status === 'running' ? 'bg-blue-400 animate-pulse'
+                        : entry.status === 'ok' ? 'bg-emerald-500'
+                        : entry.status === 'error' ? 'bg-red-500'
+                        : 'bg-slate-300'
+                    }`} />
+                    <div className="min-w-0 flex-1">
+                      <span className="font-medium text-slate-700">{entry.label}</span>
+                      {entry.detail && (
+                        <p className="mt-0.5 text-slate-500 break-all leading-4">{entry.detail}</p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         )}
 
         {/* Show streaming text as it comes in */}

@@ -88,7 +88,10 @@ export async function POST(req: NextRequest) {
     if (filePath || fileContext) {
       const parts: string[] = [];
       if (filePath) {
-        parts.push(`[Data file uploaded — use this file path with pandas_analyze tool]:\nFile path: ${filePath}`);
+        // Normalize backslashes to forward slashes so the LLM doesn't
+        // mangle Windows paths (e.g. C:\Users\... → \U treated as escape)
+        const safePath = filePath.replace(/\\/g, '/');
+        parts.push(`[Data file uploaded — use this file path with pandas_analyze tool]:\nFile path: ${safePath}`);
       }
       if (fileContext) {
         parts.push(`[Data preview — first ~4000 chars of file content]:\n${fileContext}`);

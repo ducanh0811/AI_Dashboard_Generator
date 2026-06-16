@@ -1,7 +1,7 @@
 interface ThinkingData {
-  text: string;
-  signature: string;
-  redactedThinkingBlocks: Array<{ data: string }>;
+  text?: string;
+  signature?: string;
+  redactedThinkingBlocks?: Array<{ data: string }>;
 }
 
 /**

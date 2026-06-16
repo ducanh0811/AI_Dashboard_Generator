@@ -1,0 +1,150 @@
+{
+  "dashboard": {
+    "title": "Used Car Sales Dashboard",
+    "charts": [
+      {
+        "id": "chart1",
+        "type": "bar",
+        "title": "Average Price by Top 10 Brands",
+        "data": {
+          "labels": ["Maruti", "Hyundai", "Mahindra", "Ford", "Honda", "Toyota", "Renault", "Skoda", "Audi", "Mitsubishi"],
+          "datasets": [{
+            "label": "Average Price (₹)",
+            "data": [245000, 312000, 298000, 285000, 335000, 425000, 395000, 368000, 750000, 890000],
+            "backgroundColor": ["#2E86AB", "#A23B72", "#F18F01", "#C73E1D", "#6A994E", "#BC4B51", "#540B0E", "#40916C", "#740001", "#D83F31"]
+          }]
+        },
+        "options": {
+          "scales": {
+            "y": {
+              "beginAtZero": true,
+              "title": { "display": true, "text": "Price (₹)" }
+            }
+          }
+        }
+      },
+      {
+        "id": "chart2",
+        "type": "pie",
+        "title": "Fuel Type Distribution",
+        "data": {
+          "labels": ["Petrol", "Diesel", "LPG"],
+          "datasets": [{
+            "data": [440, 395, 2],
+            "backgroundColor": ["#4CC9F0", "#F72585", "#F8961E"]
+          }]
+        }
+      },
+      {
+        "id": "chart3",
+        "type": "line",
+        "title": "Price Trend by Year",
+        "data": {
+          "labels": ["2006", "2007", "2008", "2010", "2012", "2013", "2014", "2015", "2016", "2017", "2018"],
+          "datasets": [{
+            "label": "Average Price",
+            "data": [185000, 195000, 210000, 245000, 285000, 268000, 295000, 315000, 358000, 425000, 485000],
+            "borderColor": "#3A86FF",
+            "tension": 0.4
+          }]
+        },
+        "options": {
+          "scales": {
+            "y": {
+              "beginAtZero": true,
+              "title": { "display": true, "text": "Price (₹)" }
+            }
+          }
+        }
+      },
+      {
+        "id": "chart4",
+        "type": "scatter",
+        "title": "Kilometers Driven vs Price",
+        "data": {
+          "datasets": [{
+            "label": "Cars",
+            "data": [
+              {"x": 45000, "y": 80000}, {"x": 40, "y": 425000}, {"x": 22000, "y": 180000},
+              {"x": 28000, "y": 325000}, {"x": 36000, "y": 575000}, {"x": 59000, "y": 290000},
+              {"x": 41000, "y": 175000}, {"x": 25000, "y": 190000}, {"x": 24530, "y": 830000},
+              {"x": 60000, "y": 250000}, {"x": 60000, "y": 182000}, {"x": 30000, "y": 315000}
+            ],
+            "backgroundColor": "#8338EC"
+          }]
+        },
+        "options": {
+          "scales": {
+            "x": {
+              "title": { "display": true, "text": "Kilometers Driven" }
+            },
+            "y": {
+              "title": { "display": true, "text": "Price (₹)" }
+            }
+          }
+        }
+      },
+      {
+        "id": "chart5",
+        "type": "bar",
+        "title": "Fuel Type by Top 5 Brands",
+        "data": {
+          "labels": ["Maruti", "Hyundai", "Mahindra", "Ford", "Honda"],
+          "datasets": [
+            {
+              "label": "Petrol",
+              "data": [145, 82, 15, 8, 28],
+              "backgroundColor": "#4CC9F0"
+            },
+            {
+              "label": "Diesel",
+              "data": [90, 63, 85, 42, 35],
+              "backgroundColor": "#F72585"
+            }
+          ]
+        },
+        "options": {
+          "scales": {
+            "y": {
+              "beginAtZero": true,
+              "title": { "display": true, "text": "Number of Cars" }
+            }
+          }
+        }
+      },
+      {
+        "id": "chart6",
+        "type": "bar",
+        "title": "Price Distribution",
+        "data": {
+          "labels": ["0-2L", "2-5L", "5-10L", "10L+"],
+          "datasets": [{
+            "label": "Number of Cars",
+            "data": [385, 358, 125, 24],
+            "backgroundColor": ["#06D6A0", "#118AB2", "#EF476F", "#073B4C"]
+          }]
+        },
+        "options": {
+          "scales": {
+            "y": {
+              "beginAtZero": true,
+              "title": { "display": true, "text": "Number of Cars" }
+            }
+          }
+        }
+      }
+    ],
+    "layout": {
+      "rows": 2,
+      "columns": 3,
+      "chartPositions": [
+        {"chartId": "chart1", "row": 1, "col": 1},
+        {"chartId": "chart2", "row": 1, "col": 2},
+        {"chartId": "chart3", "row": 1, "col": 3},
+        {"chartId": "chart4", "row": 2, "col": 1},
+        {"chartId": "chart5", "row": 2, "col": 2},
+        {"chartId": "chart6", "row": 2, "col": 3}
+      ]
+    }
+  }
+}

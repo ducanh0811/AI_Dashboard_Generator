@@ -5,6 +5,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./llm": "./src/lib/llm/index.ts",
+    "./prompt": "./src/prompt.ts",
     "./task": "./src/modules/task/index.ts"
   },
   "scripts": {
