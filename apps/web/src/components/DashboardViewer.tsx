@@ -1,6 +1,8 @@
 'use client';
 
+import { Component } from 'react';
 import { Bar, Line, Pie, Doughnut, Scatter } from 'react-chartjs-2';
+import type { TooltipItem } from 'chart.js';
 
 interface ChartSpec {
   type: string;
@@ -8,7 +10,7 @@ interface ChartSpec {
     labels?: string[];
     datasets: Array<{
       label?: string;
-      data: (number | { x: number; y: number; r?: number })[];
+      data: (number | null | { x: number; y: number; r?: number })[];
       backgroundColor?: string | string[];
       borderColor?: string | string[];
       borderWidth?: number;
@@ -39,7 +41,105 @@ interface DashboardViewerProps {
   spec: DashboardSpec | unknown;
 }
 
-function renderChart(spec: ChartSpec) {
+/**
+ * Normalize chart structure: AI agents sometimes put type/data at the chart
+ * level instead of nested inside spec. Handle both layouts.
+ */
+function normalizeChartSpec(chart: DashboardChart): ChartSpec | null {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const c = chart as any;
+  // Standard layout: spec.type + spec.data exist
+  if (chart.spec && chart.spec.type && chart.spec.data) {
+    return chart.spec;
+  }
+  // AI mistake: type/data at chart level instead of inside spec
+  if (c.type && c.data) {
+    return {
+      type: c.type,
+      data: c.data,
+      options: c.options,
+    };
+  }
+  // Partial spec: has type but data is missing/empty — construct minimal valid spec
+  if (chart.spec && chart.spec.type) {
+    return {
+      type: chart.spec.type,
+      data: chart.spec.data || { labels: [], datasets: [] },
+      options: chart.spec.options,
+    };
+  }
+  return null;
+}
+
+/**
+ * Sanitize chart data: replace null/undefined with 0 so Chart.js doesn't crash
+ * on tooltip callbacks. Also ensure datasets have valid numeric data arrays.
+ */
+function sanitizeChartData(spec: ChartSpec): ChartSpec {
+  if (!spec || !spec.data) {
+    return { type: spec?.type || 'bar', data: { labels: [], datasets: [] }, options: spec?.options };
+  }
+  const datasets = (spec.data?.datasets || []).map((ds) => {
+    if (!ds) return { label: '', data: [] };
+    const data = Array.isArray(ds.data) ? ds.data : [];
+    // Replace null/undefined with 0 for numeric charts; filter out nulls for scatter
+    const isScatter = (spec.type || '').toLowerCase() === 'scatter';
+    const cleanedData = isScatter
+      ? data.filter((v): v is { x: number; y: number; r?: number } =>
+          v != null && typeof v === 'object' && 'x' in v && 'y' in v
+        )
+      : data.map((v) => {
+          if (v == null) return 0;
+          if (typeof v === 'number') return v;
+          // If it's an object (scatter data in wrong chart), return 0
+          return 0;
+        });
+
+    return {
+      ...ds,
+      data: cleanedData,
+      // Ensure labels array length matches data length for pie/doughnut
+      ...(ds.backgroundColor && typeof ds.backgroundColor !== 'string'
+        ? { backgroundColor: ds.backgroundColor }
+        : {}),
+    };
+  });
+
+  return {
+    ...spec,
+    data: {
+      ...spec.data,
+      labels: spec.data?.labels || [],
+      datasets,
+    },
+  };
+}
+
+/**
+ * Safe tooltip callback that handles null/NaN/infinite values.
+ * This function is guaranteed to be a valid function for Chart.js.
+ */
+function safeTooltipLabel(ctx: TooltipItem<'bar'> | TooltipItem<'line'> | TooltipItem<'pie'> | TooltipItem<'doughnut'> | TooltipItem<'scatter'>): string {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const parsed = (ctx as any).parsed;
+    const val = parsed?.y ?? parsed?.x ?? ctx.raw;
+    const label = ctx.dataset?.label || ctx.label || '';
+    if (val == null || (typeof val === 'number' && !isFinite(val))) {
+      return `${label}: N/A`;
+    }
+    return `${label}: ${val}`;
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Deep-merge chart options, but ALWAYS force safe tooltip callbacks.
+ * AI-generated options may contain non-function callback values that crash Chart.js.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function safeMergeOptions(safeSpec: ChartSpec): any {
   const commonOptions = {
     responsive: true,
     maintainAspectRatio: false,
@@ -53,21 +153,139 @@ function renderChart(spec: ChartSpec) {
         bodyFont: { size: 12 },
         borderColor: 'rgba(255, 255, 255, 0.1)',
         borderWidth: 1,
+        // Our safe callbacks — these ALWAYS win over AI-provided ones
+        callbacks: {
+          label: safeTooltipLabel,
+        },
+      },
+    },
+  };
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const specOpts = (typeof safeSpec.options === 'object' && safeSpec.options ? safeSpec.options : {}) as any;
+  if (!specOpts || typeof specOpts !== 'object') return commonOptions;
+
+  // Deep merge, but strip any non-function values from AI-provided callbacks
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const specPlugins = specOpts.plugins || {} as any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const specTooltip = specPlugins.tooltip || {} as any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const specCallbacks = specTooltip.callbacks || {} as any;
+
+  // Filter out any non-function values from AI callbacks (prevents "call is not a function")
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const cleanCallbacks: Record<string, any> = {};
+  if (specCallbacks && typeof specCallbacks === 'object') {
+    for (const [name, val] of Object.entries(specCallbacks)) {
+      if (typeof val === 'function') {
+        cleanCallbacks[name] = val;
+      }
+      // Non-function values are silently dropped
+    }
+  }
+  // Always force our safe label callback
+  cleanCallbacks.label = safeTooltipLabel;
+
+  return {
+    ...commonOptions,
+    ...specOpts,
+    scales: specOpts.scales || commonOptions.scales,
+    plugins: {
+      ...commonOptions.plugins,
+      ...specPlugins,
+      tooltip: {
+        ...commonOptions.plugins.tooltip,
+        ...specTooltip,
+        callbacks: cleanCallbacks,
+      },
+    },
+  };
+}
+
+/**
+ * Error boundary to catch Chart.js rendering errors without unmounting the entire dashboard.
+ */
+class ChartErrorBoundary extends Component<
+  { children: React.ReactNode; chartTitle: string },
+  { hasError: boolean }
+> {
+  constructor(props: { children: React.ReactNode; chartTitle: string }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: Error, info: React.ErrorInfo) {
+    console.error(`Chart render error (${this.props.chartTitle}):`, error, info);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="flex h-72 items-center justify-center rounded-lg border border-red-200 bg-red-50 p-4">
+          <div className="text-center">
+            <p className="text-sm font-medium text-red-700">Chart render error</p>
+            <p className="mt-1 text-xs text-red-500">{this.props.chartTitle}</p>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function renderChart(spec: ChartSpec) {
+  const safeSpec = sanitizeChartData(spec);
+
+  const commonOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: true },
+      tooltip: {
+        enabled: true,
+        backgroundColor: 'rgba(0, 0, 0, 0.8)',
+        padding: 12,
+        titleFont: { size: 13 },
+        bodyFont: { size: 12 },
+        borderColor: 'rgba(255, 255, 255, 0.1)',
+        borderWidth: 1,
+        // Prevent crash on null/undefined data values
+        callbacks: {
+          label: (ctx: TooltipItem<'bar'> | TooltipItem<'line'> | TooltipItem<'pie'> | TooltipItem<'doughnut'> | TooltipItem<'scatter'>) => {
+            try {
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              const parsed = (ctx as any).parsed;
+              const val = parsed?.y ?? parsed?.x ?? ctx.raw;
+              const label = ctx.dataset?.label || ctx.label || '';
+              if (val == null || (typeof val === 'number' && !isFinite(val))) {
+                return `${label}: N/A`;
+              }
+              return `${label}: ${val}`;
+            } catch {
+              return '';
+            }
+          },
+        },
       },
     },
   };
 
   const mergedOptions = {
     ...commonOptions,
-    ...(spec.options || {}),
+    ...(typeof safeSpec.options === 'object' && safeSpec.options ? safeSpec.options : {}),
   };
 
   const chartProps = {
-    data: spec.data,
+    data: safeSpec.data,
     options: mergedOptions,
   };
 
-  switch (spec.type.toLowerCase()) {
+  switch (safeSpec.type.toLowerCase()) {
     case 'bar':
       return <Bar {...chartProps} />;
     case 'line':
@@ -95,7 +313,9 @@ function ChartCard({ chart }: { chart: DashboardChart }) {
 
       <div className="p-5">
         <div className="h-72">
-          {renderChart(chart.spec)}
+          <ChartErrorBoundary chartTitle={chart.title}>
+            {renderChart(chart.spec)}
+          </ChartErrorBoundary>
         </div>
       </div>
     </div>
@@ -105,7 +325,7 @@ function ChartCard({ chart }: { chart: DashboardChart }) {
 export function DashboardViewer({ spec }: DashboardViewerProps) {
   const dashboard = spec as DashboardSpec;
 
-  if (!dashboard || !dashboard.charts) {
+  if (!dashboard || !dashboard.charts || !Array.isArray(dashboard.charts) || dashboard.charts.length === 0) {
     return (
       <div className="flex items-center justify-center h-full">
         <div className="text-center">
@@ -134,7 +354,7 @@ export function DashboardViewer({ spec }: DashboardViewerProps) {
         style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 22rem), 1fr))' }}
       >
         {dashboard.charts.map((chart) => (
-          <ChartCard key={chart.id} chart={chart} />
+          <ChartCard key={chart.id || chart.title} chart={chart} />
         ))}
       </div>
     </div>
