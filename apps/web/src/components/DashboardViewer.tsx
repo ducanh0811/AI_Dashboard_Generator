@@ -42,17 +42,24 @@ interface DashboardViewerProps {
 }
 
 /**
- * Normalize chart structure: AI agents sometimes put type/data at the chart
- * level instead of nested inside spec. Handle both layouts.
+ * Normalize chart structure: AI agents produce many different layouts.
+ * Aggressively extract type/data/options from any location in the object
+ * so we can ALWAYS render a chart rather than showing a placeholder.
  */
-function normalizeChartSpec(chart: DashboardChart): ChartSpec | null {
+function normalizeChartSpec(chart: DashboardChart): ChartSpec {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const c = chart as any;
-  // Standard layout: spec.type + spec.data exist
+  // Debug: log non-standard chart structures to help diagnose rendering issues
+  if (!chart.spec?.type || !chart.spec?.data) {
+    console.log('[DashboardViewer] Non-standard chart structure:', JSON.stringify(chart).slice(0, 500));
+  }
+
+  // 1. Standard layout: spec.type + spec.data exist
   if (chart.spec && chart.spec.type && chart.spec.data) {
     return chart.spec;
   }
-  // AI mistake: type/data at chart level instead of inside spec
+
+  // 2. AI mistake: type/data at chart level instead of inside spec
   if (c.type && c.data) {
     return {
       type: c.type,
@@ -60,7 +67,8 @@ function normalizeChartSpec(chart: DashboardChart): ChartSpec | null {
       options: c.options,
     };
   }
-  // Partial spec: has type but data is missing/empty — construct minimal valid spec
+
+  // 3. Partial spec: has type but data is missing/empty
   if (chart.spec && chart.spec.type) {
     return {
       type: chart.spec.type,
@@ -68,7 +76,27 @@ function normalizeChartSpec(chart: DashboardChart): ChartSpec | null {
       options: chart.spec.options,
     };
   }
-  return null;
+
+  // 4. spec exists but no type — try to extract from anywhere
+  const chartType = c.spec?.type || c.type || c.chartType || 'bar';
+  const chartData = c.spec?.data || c.data || c.spec?.chartData;
+  const chartOptions = c.spec?.options || c.options;
+
+  // If we found data somewhere, use it
+  if (chartData) {
+    return { type: chartType, data: chartData, options: chartOptions };
+  }
+
+  // 5. Last resort: look for datasets in any nested path
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const datasets = c.spec?.datasets || c.datasets || c.spec?.data?.datasets || c.data?.datasets || [];
+  const labels = c.spec?.labels || c.labels || c.spec?.data?.labels || c.data?.labels || [];
+
+  return {
+    type: chartType,
+    data: { labels, datasets },
+    options: chartOptions,
+  };
 }
 
 /**
@@ -190,7 +218,7 @@ function safeMergeOptions(safeSpec: ChartSpec): any {
   return {
     ...commonOptions,
     ...specOpts,
-    scales: specOpts.scales || commonOptions.scales,
+    scales: specOpts.scales || undefined,
     plugins: {
       ...commonOptions.plugins,
       ...specPlugins,
@@ -240,52 +268,14 @@ class ChartErrorBoundary extends Component<
 
 function renderChart(spec: ChartSpec) {
   const safeSpec = sanitizeChartData(spec);
-
-  const commonOptions = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: { display: true },
-      tooltip: {
-        enabled: true,
-        backgroundColor: 'rgba(0, 0, 0, 0.8)',
-        padding: 12,
-        titleFont: { size: 13 },
-        bodyFont: { size: 12 },
-        borderColor: 'rgba(255, 255, 255, 0.1)',
-        borderWidth: 1,
-        // Prevent crash on null/undefined data values
-        callbacks: {
-          label: (ctx: TooltipItem<'bar'> | TooltipItem<'line'> | TooltipItem<'pie'> | TooltipItem<'doughnut'> | TooltipItem<'scatter'>) => {
-            try {
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              const parsed = (ctx as any).parsed;
-              const val = parsed?.y ?? parsed?.x ?? ctx.raw;
-              const label = ctx.dataset?.label || ctx.label || '';
-              if (val == null || (typeof val === 'number' && !isFinite(val))) {
-                return `${label}: N/A`;
-              }
-              return `${label}: ${val}`;
-            } catch {
-              return '';
-            }
-          },
-        },
-      },
-    },
-  };
-
-  const mergedOptions = {
-    ...commonOptions,
-    ...(typeof safeSpec.options === 'object' && safeSpec.options ? safeSpec.options : {}),
-  };
+  const mergedOptions = safeMergeOptions(safeSpec);
 
   const chartProps = {
     data: safeSpec.data,
     options: mergedOptions,
   };
 
-  switch (safeSpec.type.toLowerCase()) {
+  switch ((safeSpec.type || 'bar').toLowerCase()) {
     case 'bar':
       return <Bar {...chartProps} />;
     case 'line':
@@ -302,6 +292,9 @@ function renderChart(spec: ChartSpec) {
 }
 
 function ChartCard({ chart }: { chart: DashboardChart }) {
+  // Normalize: AI may put type/data at chart level instead of inside spec
+  const normalizedSpec = normalizeChartSpec(chart);
+
   return (
     <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm transition hover:border-blue-200 hover:shadow-md">
       <div className="px-5 py-4 border-b border-slate-100/60 flex items-center justify-between">
@@ -314,7 +307,7 @@ function ChartCard({ chart }: { chart: DashboardChart }) {
       <div className="p-5">
         <div className="h-72">
           <ChartErrorBoundary chartTitle={chart.title}>
-            {renderChart(chart.spec)}
+            {renderChart(normalizedSpec)}
           </ChartErrorBoundary>
         </div>
       </div>
