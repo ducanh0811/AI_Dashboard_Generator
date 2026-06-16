@@ -2,13 +2,16 @@ import type { ToolContext, ToolHandler } from '../../engine/types';
 import { errResult } from '../../engine/tool/tool-errors';
 import { exec } from 'node:child_process';
 import { promisify } from 'node:util';
-import { existsSync } from 'node:fs';
+import { existsSync, writeFileSync, unlinkSync, rmdirSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const execAsync = promisify(exec);
 
 /**
  * pandas_analyze - Tool for analyzing CSV/Excel data using Python pandas.
+ * Writes the Python script to a temp file and executes it,
+ * avoiding shell quoting issues on Windows.
  */
 export const pandasAnalyze: ToolHandler = {
   name: 'pandas_analyze',
@@ -110,7 +113,7 @@ export const pandasAnalyze: ToolHandler = {
       return errResult(`File not found: ${absolutePath}`);
     }
 
-    // Build Python script
+    // Build Python script as proper multiline text
     const pythonScript = buildPythonScript(operation!, absolutePath, {
       column: column as string | undefined,
       columns: columns as string[] | undefined,
@@ -121,9 +124,18 @@ export const pandasAnalyze: ToolHandler = {
       n: typeof n === 'number' ? n : 5,
     });
 
+    // Write script to a temp file to avoid Windows shell quoting issues
+    let tmpDir: string | undefined;
+    let tmpFile: string | undefined;
     try {
-      // Execute Python script
-      const { stdout, stderr } = await execAsync(`python -c "${pythonScript}"`, {
+      tmpDir = mkdtempSync(path.join(tmpdir(), 'pandas-'));
+      tmpFile = path.join(tmpDir, 'analyze.py');
+      writeFileSync(tmpFile, pythonScript, 'utf-8');
+
+      // Execute: python <tmpfile>
+      // Use forward slashes even on Windows — Python handles both
+      const execPath = tmpFile.replace(/\\/g, '/');
+      const { stdout, stderr } = await execAsync(`python "${execPath}"`, {
         timeout: 30000,
         maxBuffer: 10 * 1024 * 1024,
       });
@@ -154,10 +166,22 @@ export const pandasAnalyze: ToolHandler = {
       }
 
       return errResult(`Analysis failed: ${errorMsg}`);
+    } finally {
+      // Clean up temp file
+      try {
+        if (tmpFile) unlinkSync(tmpFile);
+        if (tmpDir) rmdirSync(tmpDir);
+      } catch {
+        // ignore cleanup errors
+      }
     }
   },
 };
 
+/**
+ * Build a complete, self-contained Python script.
+ * Uses JSON serialization for safe embedding of dynamic values.
+ */
 function buildPythonScript(
   operation: string,
   filePath: string,
@@ -171,32 +195,49 @@ function buildPythonScript(
     n?: number;
   },
 ): string {
-  const escapedPath = filePath.replace(/\\/g, '/').replace(/"/g, '\\"');
+  // Serialize all dynamic values as JSON — this handles escaping safely
+  const jsonPath = JSON.stringify(filePath.replace(/\\/g, '/'));
+  const jsonOperation = JSON.stringify(operation);
+  const jsonColumn = JSON.stringify(options.column || '');
+  const jsonColumns = JSON.stringify(options.columns || []);
+  const jsonGroupBy = JSON.stringify(options.groupBy || '');
+  const jsonAggColumn = JSON.stringify(options.aggColumn || '');
+  const jsonAggregate = JSON.stringify(options.aggregate || 'mean');
+  const jsonFilter = JSON.stringify(options.filter || '');
+  const jsonN = String(options.n || 5);
 
-  const script = `
-import pandas as pd
+  return `import pandas as pd
 import json
 import sys
 
 try:
+    path = ${jsonPath}
+    operation = ${jsonOperation}
+    opts = {
+        "column": ${jsonColumn},
+        "columns": ${jsonColumns},
+        "group_by": ${jsonGroupBy},
+        "agg_column": ${jsonAggColumn},
+        "aggregate": ${jsonAggregate},
+        "filter": ${jsonFilter},
+        "n": ${jsonN},
+    }
+
     # Read file
-    path = "${escapedPath}"
     if path.endswith('.csv'):
         df = pd.read_csv(path, encoding='utf-8', on_bad_lines='skip')
-    elif path.endswith('.xlsx'):
+    elif path.endswith('.xlsx') or path.endswith('.xls'):
         df = pd.read_excel(path)
     else:
-        # Try CSV first, then Excel
         try:
             df = pd.read_csv(path, encoding='utf-8', on_bad_lines='skip')
-        except:
+        except Exception:
             df = pd.read_excel(path)
 
     # Clean column names
     df.columns = df.columns.str.strip()
 
     result = {}
-    operation = "${operation}"
 
     if operation == 'info':
         result = {
@@ -209,7 +250,7 @@ try:
         }
 
     elif operation == 'describe':
-        cols = ${JSON.stringify(options.columns || [])}
+        cols = opts['columns']
         if cols:
             desc = df[cols].describe(include='all')
         else:
@@ -220,7 +261,7 @@ try:
         }
 
     elif operation == 'head':
-        n = ${options.n || 5}
+        n = opts['n']
         result = {
             'rows': df.head(n).to_dict('records'),
             'n': n
@@ -236,7 +277,7 @@ try:
         result = {'dtypes': {col: str(dtype) for col, dtype in df.dtypes.items()}}
 
     elif operation == 'nulls':
-        col = "${options.column || ''}"
+        col = opts['column']
         if col:
             result = {
                 'column': col,
@@ -250,7 +291,7 @@ try:
             }
 
     elif operation == 'unique':
-        col = "${options.column || ''}"
+        col = opts['column']
         if col:
             unique_vals = df[col].value_counts().head(20)
             result = {
@@ -264,7 +305,7 @@ try:
             }
 
     elif operation == 'correlation':
-        cols = ${JSON.stringify(options.columns || [])}
+        cols = opts['columns']
         numeric_df = df.select_dtypes(include=['number'])
         if cols:
             numeric_df = numeric_df[cols]
@@ -275,9 +316,9 @@ try:
         }
 
     elif operation == 'groupby':
-        group_col = "${options.groupBy || ''}"
-        agg_col = "${options.aggColumn || ''}"
-        agg_func = "${options.aggregate || 'mean'}"
+        group_col = opts['group_by']
+        agg_col = opts['agg_column']
+        agg_func = opts['aggregate']
         if group_col and agg_col:
             grouped = df.groupby(group_col)[agg_col].agg([agg_func, 'count', 'std'])
             result = {
@@ -290,7 +331,7 @@ try:
             result = {'error': 'groupBy and aggColumn are required'}
 
     elif operation == 'filter_count':
-        filter_expr = "${options.filter || ''}"
+        filter_expr = opts['filter']
         if filter_expr:
             try:
                 filtered = df.query(filter_expr)
@@ -300,7 +341,7 @@ try:
                     'sample': filtered.head(5).to_dict('records')
                 }
             except Exception as e:
-                result = {'error': f'Invalid filter expression: {str(e)}'}
+                result = {'error': 'Invalid filter expression: ' + str(e)}
         else:
             result = {'error': 'filter expression is required'}
 
@@ -310,8 +351,6 @@ except Exception as e:
     print(json.dumps({'error': str(e)}), file=sys.stderr)
     sys.exit(1)
 `;
-
-  return script.replace(/\n/g, ';');
 }
 
 function formatResult(operation: string, result: Record<string, unknown>): string {

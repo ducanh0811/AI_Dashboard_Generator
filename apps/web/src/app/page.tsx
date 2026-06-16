@@ -162,11 +162,13 @@ export default function HomePage() {
 
       // If there's a local file that hasn't been uploaded yet, upload it first
       let fileContext = uploadedFile?.context || '';
+      let filePath = uploadedFile?.url || '';
       if (localFile && !uploadedFile) {
         const result = await uploadFileToServer(localFile);
         if (result) {
           setUploadedFile(result);
           fileContext = result.context;
+          filePath = result.url;
         }
       }
 
@@ -188,6 +190,7 @@ export default function HomePage() {
             taskId: taskId || undefined,
             message: trimmed,
             fileContext: fileContext || undefined,
+            filePath: filePath || undefined,
           }),
           signal: abortController.signal,
         });

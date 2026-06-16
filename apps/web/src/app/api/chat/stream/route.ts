@@ -8,7 +8,7 @@ import { NextRequest } from 'next/server';
  * SSE streaming endpoint for the main orchestrator loop.
  * POST /api/chat/stream
  *
- * Body: { taskId?: string, message: string, fileContext?: string }
+ * Body: { taskId?: string, message: string, fileContext?: string, filePath?: string }
  *
  * If taskId is provided, continues an existing conversation.
  * If not, creates a new task.
@@ -33,6 +33,7 @@ interface ChatRequest {
   taskId?: string;
   message: string;
   fileContext?: string;
+  filePath?: string;
 }
 
 export const runtime = 'nodejs';
@@ -43,7 +44,7 @@ const prisma = new PrismaClient();
 export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as ChatRequest;
-    const { taskId: existingTaskId, message, fileContext } = body;
+    const { taskId: existingTaskId, message, fileContext, filePath } = body;
 
     if (!message || typeof message !== 'string') {
       return new Response(JSON.stringify({ error: 'Message is required' }), {
@@ -82,10 +83,18 @@ export async function POST(req: NextRequest) {
       taskId = task.id;
     }
 
-    // Persist user message
-    const fullMessage = fileContext
-      ? `[Data file context — use this as the source of truth for any analysis or chart data]:\n${fileContext}\n\n${message}`
-      : message;
+    // Persist user message — include file path and preview for the LLM
+    let fullMessage = message;
+    if (filePath || fileContext) {
+      const parts: string[] = [];
+      if (filePath) {
+        parts.push(`[Data file uploaded — use this file path with pandas_analyze tool]:\nFile path: ${filePath}`);
+      }
+      if (fileContext) {
+        parts.push(`[Data preview — first ~4000 chars of file content]:\n${fileContext}`);
+      }
+      fullMessage = parts.join('\n\n') + '\n\n' + message;
+    }
 
     const userMsg = await prisma.message.create({
       data: {
