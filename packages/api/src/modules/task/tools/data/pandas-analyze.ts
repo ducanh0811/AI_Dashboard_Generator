@@ -1,24 +1,20 @@
 import type { ToolContext, ToolHandler } from '../../engine/types';
 import { errResult } from '../../engine/tool/tool-errors';
-import { isValidFilename } from '../../engine/tool/path-guards';
+import { exec } from 'node:child_process';
+import { promisify } from 'node:util';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+
+const execAsync = promisify(exec);
 
 /**
- * pandas_analyze - Tool for analyzing CSV/Excel data without loading entire file.
- *
- * The LLM can specify operations like:
- * - Get column names and types
- * - Get row count
- * - Get sample rows
- * - Compute statistics (mean, median, std, etc.)
- * - Group by and aggregate
- * - Filter and count
- * - Correlation analysis
+ * pandas_analyze - Tool for analyzing CSV/Excel data using Python pandas.
  */
 export const pandasAnalyze: ToolHandler = {
   name: 'pandas_analyze',
   displayName: 'Analyze Data',
   description:
-    'Analyze CSV or Excel data using pandas without loading the entire file. ' +
+    'Analyze CSV or Excel data using pandas. ' +
     'Specify the file path and the analysis operation. ' +
     'Returns statistics, column info, sample data, or aggregation results.',
   parameters: {
@@ -43,12 +39,7 @@ export const pandasAnalyze: ToolHandler = {
           'groupby',
           'filter_count',
         ],
-        description:
-          'Analysis operation: ' +
-          'info=summary info, describe=statistics, head=first 5 rows, ' +
-          'columns=column names, shape=dimensions, dtypes=data types, ' +
-          'nulls=null counts, unique=unique value counts, ' +
-          'correlation=correlation matrix, groupby=group aggregation, filter_count=count matching filter',
+        description: 'Analysis operation to perform',
       },
       column: {
         type: 'string',
@@ -94,51 +85,400 @@ export const pandasAnalyze: ToolHandler = {
       aggColumn,
       filter,
       n = 5,
-    } = args as Record<string, unknown>;
+    } = args as {
+      filePath?: string;
+      operation?: string;
+      column?: string;
+      columns?: string[];
+      groupBy?: string;
+      aggregate?: string;
+      aggColumn?: string;
+      filter?: string;
+      n?: number;
+    };
 
+    // Validate filePath
     if (typeof filePath !== 'string' || !filePath) {
       return errResult('filePath is required and must be a non-empty string');
     }
 
-    if (!isValidFilename(filePath) && !filePath.includes('/')) {
-      // Allow paths with / for subdirectories
+    // Resolve absolute path
+    const absolutePath = path.isAbsolute(filePath) ? filePath : path.join(process.cwd(), filePath);
+
+    // Check file exists
+    if (!existsSync(absolutePath)) {
+      return errResult(`File not found: ${absolutePath}`);
     }
 
-    if (
-      typeof operation !== 'string' ||
-      !['info', 'describe', 'head', 'columns', 'shape', 'dtypes', 'nulls', 'unique', 'correlation', 'groupby', 'filter_count'].includes(operation)
-    ) {
-      return errResult(
-        `Invalid operation. Must be one of: info, describe, head, columns, shape, dtypes, nulls, unique, correlation, groupby, filter_count`,
-      );
+    // Build Python script
+    const pythonScript = buildPythonScript(operation!, absolutePath, {
+      column: column as string | undefined,
+      columns: columns as string[] | undefined,
+      groupBy: groupBy as string | undefined,
+      aggregate: aggregate as string | undefined,
+      aggColumn: aggColumn as string | undefined,
+      filter: filter as string | undefined,
+      n: typeof n === 'number' ? n : 5,
+    });
+
+    try {
+      // Execute Python script
+      const { stdout, stderr } = await execAsync(`python -c "${pythonScript}"`, {
+        timeout: 30000,
+        maxBuffer: 10 * 1024 * 1024,
+      });
+
+      if (stderr && !stderr.includes('DeprecationWarning') && !stderr.includes('FutureWarning')) {
+        console.error('pandas_analyze stderr:', stderr);
+      }
+
+      // Parse and format result
+      const result = JSON.parse(stdout.trim()) as Record<string, unknown>;
+      return formatResult(operation!, result);
+    } catch (error: unknown) {
+      const err = error as { message?: string; stderr?: string };
+      const errorMsg = err.stderr || err.message || 'Unknown error';
+
+      // Check for common errors
+      if (errorMsg.includes('ModuleNotFoundError') || errorMsg.includes('No module named pandas')) {
+        return errResult('pandas not installed. Run: pip install pandas openpyxl');
+      }
+      if (errorMsg.includes('FileNotFoundError') || errorMsg.includes('not found')) {
+        return errResult(`File not found: ${filePath}`);
+      }
+      if (errorMsg.includes('UnicodeDecodeError')) {
+        return errResult('File encoding error - try UTF-8 or specify encoding');
+      }
+      if (errorMsg.includes('timeout')) {
+        return errResult('Analysis timed out - file may be too large');
+      }
+
+      return errResult(`Analysis failed: ${errorMsg}`);
     }
-
-    // Build the analysis command to be executed by the backend
-    // In a real implementation, this would call a Python service or use a Node.js pandas alternative
-    // For now, we return a structured command that the backend can execute
-
-    const command = {
-      operation,
-      filePath,
-      options: {
-        column,
-        columns: Array.isArray(columns) ? columns : undefined,
-        groupBy,
-        aggregate,
-        aggColumn,
-        filter,
-        n: typeof n === 'number' ? n : 5,
-      },
-    };
-
-    // In production, this would execute against a Python/pandas service
-    // For the dashboard project, the backend will handle actual execution
-    return `Data analysis command prepared:
-Operation: ${operation}
-File: ${filePath}
-Options: ${JSON.stringify(command.options, null, 2)}
-
-Note: In the full implementation, this command will be executed against the actual data file using pandas.
-The backend will return the analysis results as JSON for dashboard generation.`;
   },
 };
+
+function buildPythonScript(
+  operation: string,
+  filePath: string,
+  options: {
+    column?: string;
+    columns?: string[];
+    groupBy?: string;
+    aggregate?: string;
+    aggColumn?: string;
+    filter?: string;
+    n?: number;
+  },
+): string {
+  const escapedPath = filePath.replace(/\\/g, '/').replace(/"/g, '\\"');
+
+  const script = `
+import pandas as pd
+import json
+import sys
+
+try:
+    # Read file
+    path = "${escapedPath}"
+    if path.endswith('.csv'):
+        df = pd.read_csv(path, encoding='utf-8', on_bad_lines='skip')
+    elif path.endswith('.xlsx'):
+        df = pd.read_excel(path)
+    else:
+        # Try CSV first, then Excel
+        try:
+            df = pd.read_csv(path, encoding='utf-8', on_bad_lines='skip')
+        except:
+            df = pd.read_excel(path)
+
+    # Clean column names
+    df.columns = df.columns.str.strip()
+
+    result = {}
+    operation = "${operation}"
+
+    if operation == 'info':
+        result = {
+            'rows': int(len(df)),
+            'columns': len(df.columns),
+            'column_names': list(df.columns),
+            'dtypes': {col: str(dtype) for col, dtype in df.dtypes.items()},
+            'memory_usage_bytes': int(df.memory_usage(deep=True).sum()),
+            'null_counts': {col: int(df[col].isnull().sum()) for col in df.columns}
+        }
+
+    elif operation == 'describe':
+        cols = ${JSON.stringify(options.columns || [])}
+        if cols:
+            desc = df[cols].describe(include='all')
+        else:
+            desc = df.describe(include='all')
+        result = {
+            'statistics': desc.to_dict(),
+            'columns_described': list(desc.columns) if hasattr(desc, 'columns') else [desc.name]
+        }
+
+    elif operation == 'head':
+        n = ${options.n || 5}
+        result = {
+            'rows': df.head(n).to_dict('records'),
+            'n': n
+        }
+
+    elif operation == 'columns':
+        result = {'columns': list(df.columns)}
+
+    elif operation == 'shape':
+        result = {'rows': int(len(df)), 'columns': len(df.columns)}
+
+    elif operation == 'dtypes':
+        result = {'dtypes': {col: str(dtype) for col, dtype in df.dtypes.items()}}
+
+    elif operation == 'nulls':
+        col = "${options.column || ''}"
+        if col:
+            result = {
+                'column': col,
+                'null_count': int(df[col].isnull().sum()),
+                'null_percentage': round(float(df[col].isnull().sum() / len(df) * 100), 2)
+            }
+        else:
+            result = {
+                'null_counts': {col: int(df[col].isnull().sum()) for col in df.columns},
+                'null_percentages': {col: round(float(df[col].isnull().sum() / len(df) * 100), 2) for col in df.columns}
+            }
+
+    elif operation == 'unique':
+        col = "${options.column || ''}"
+        if col:
+            unique_vals = df[col].value_counts().head(20)
+            result = {
+                'column': col,
+                'unique_count': int(df[col].nunique()),
+                'top_values': {str(k): int(v) for k, v in unique_vals.items()}
+            }
+        else:
+            result = {
+                'unique_counts': {col: int(df[col].nunique()) for col in df.columns}
+            }
+
+    elif operation == 'correlation':
+        cols = ${JSON.stringify(options.columns || [])}
+        numeric_df = df.select_dtypes(include=['number'])
+        if cols:
+            numeric_df = numeric_df[cols]
+        corr = numeric_df.corr()
+        result = {
+            'correlation_matrix': corr.to_dict(),
+            'columns': list(corr.columns)
+        }
+
+    elif operation == 'groupby':
+        group_col = "${options.groupBy || ''}"
+        agg_col = "${options.aggColumn || ''}"
+        agg_func = "${options.aggregate || 'mean'}"
+        if group_col and agg_col:
+            grouped = df.groupby(group_col)[agg_col].agg([agg_func, 'count', 'std'])
+            result = {
+                'grouped_by': group_col,
+                'aggregated_column': agg_col,
+                'function': agg_func,
+                'results': grouped.to_dict()
+            }
+        else:
+            result = {'error': 'groupBy and aggColumn are required'}
+
+    elif operation == 'filter_count':
+        filter_expr = "${options.filter || ''}"
+        if filter_expr:
+            try:
+                filtered = df.query(filter_expr)
+                result = {
+                    'filter': filter_expr,
+                    'count': int(len(filtered)),
+                    'sample': filtered.head(5).to_dict('records')
+                }
+            except Exception as e:
+                result = {'error': f'Invalid filter expression: {str(e)}'}
+        else:
+            result = {'error': 'filter expression is required'}
+
+    print(json.dumps(result, default=str))
+
+except Exception as e:
+    print(json.dumps({'error': str(e)}), file=sys.stderr)
+    sys.exit(1)
+`;
+
+  return script.replace(/\n/g, ';');
+}
+
+function formatResult(operation: string, result: Record<string, unknown>): string {
+  if (result.error) {
+    return errResult(String(result.error));
+  }
+
+  const lines = [`### ${operation.toUpperCase()} Results`, ''];
+
+  switch (operation) {
+    case 'info':
+      lines.push(`**Rows:** ${result.rows}`);
+      lines.push(`**Columns:** ${result.columns}`);
+      lines.push(`**Memory:** ${formatBytes(result.memory_usage_bytes as number)}`);
+      lines.push('');
+      lines.push('**Column Info:**');
+      const dtypes = result.dtypes as Record<string, string>;
+      const nulls = result.null_counts as Record<string, number>;
+      Object.entries(dtypes || {}).forEach(([col, dtype]) => {
+        const nullCount = nulls?.[col] || 0;
+        lines.push(`- \`${col}\`: ${dtype} (${nullCount > 0 ? `${nullCount} nulls` : 'no nulls'})`);
+      });
+      break;
+
+    case 'describe':
+      lines.push('**Statistics:**');
+      const stats = result.statistics as Record<string, Record<string, number>>;
+      if (stats) {
+        const cols = Object.keys(stats);
+        const index = Object.keys(stats[cols[0]] || {});
+        lines.push('| Statistic | ' + cols.join(' | ') + ' |');
+        lines.push('|' + cols.map(() => '---').join('|') + '|');
+        index.forEach((idx) => {
+          const row = [idx, ...cols.map((c) => formatNumber(stats[c]?.[idx]))];
+          lines.push('|' + row.join(' | ') + '|');
+        });
+      }
+      break;
+
+    case 'head':
+      lines.push('**First rows:**');
+      const rows = result.rows as Record<string, unknown>[];
+      if (rows && rows.length > 0) {
+        const cols = Object.keys(rows[0]);
+        lines.push('| ' + cols.join(' | ') + ' |');
+        lines.push('|' + cols.map(() => '---').join('|') + '|');
+        rows.forEach((row) => {
+          lines.push('| ' + cols.map((c) => formatValue(row[c])).join(' | ') + ' |');
+        });
+      }
+      break;
+
+    case 'shape':
+      lines.push(`**Dimensions:** ${result.rows} rows × ${result.columns} columns`);
+      break;
+
+    case 'columns':
+      lines.push('**Columns:**');
+      (result.columns as string[])?.forEach((col) => lines.push(`- \`${col}\``));
+      break;
+
+    case 'dtypes':
+      lines.push('**Data Types:**');
+      Object.entries(result.dtypes as Record<string, string>).forEach(([col, dtype]) => {
+        lines.push(`- \`${col}\`: ${dtype}`);
+      });
+      break;
+
+    case 'nulls':
+      if (result.column) {
+        lines.push(`**Column:** ${result.column}`);
+        lines.push(`**Null Count:** ${result.null_count}`);
+        lines.push(`**Null Percentage:** ${result.null_percentage}%`);
+      } else {
+        lines.push('**Null Counts by Column:**');
+        Object.entries(result.null_counts as Record<string, number>).forEach(([col, count]) => {
+          if (count > 0) {
+            lines.push(`- \`${col}\`: ${count} (${(result.null_percentages as Record<string, number>)?.[col]}%)`);
+          }
+        });
+        if (lines.length === 1) {
+          lines.push('No null values found in any column.');
+        }
+      }
+      break;
+
+    case 'unique':
+      if (result.column) {
+        lines.push(`**Column:** ${result.column}`);
+        lines.push(`**Unique Values:** ${result.unique_count}`);
+        lines.push('');
+        lines.push('**Top Values:**');
+        Object.entries(result.top_values as Record<string, number>).forEach(([val, count]) => {
+          lines.push(`- \`${val}\`: ${count}`);
+        });
+      } else {
+        lines.push('**Unique Value Counts:**');
+        Object.entries(result.unique_counts as Record<string, number>).forEach(([col, count]) => {
+          lines.push(`- \`${col}\`: ${count} unique`);
+        });
+      }
+      break;
+
+    case 'correlation':
+      lines.push('**Correlation Matrix:**');
+      const corr = result.correlation_matrix as Record<string, Record<string, number>>;
+      const corrCols = result.columns as string[];
+      if (corr && corrCols) {
+        lines.push('| ' + ['Column', ...corrCols].join(' | ') + ' |');
+        lines.push('|' + ['---', ...corrCols.map(() => '---')].join('|') + '|');
+        corrCols.forEach((col) => {
+          const row = [col, ...corrCols.map((c) => formatNumber(corr[c]?.[col]))];
+          lines.push('|' + row.join(' | ') + '|');
+        });
+      }
+      break;
+
+    case 'groupby':
+      lines.push(`**Grouped by:** \`${result.grouped_by}\``);
+      lines.push(`**Aggregated:** \`${result.aggregated_column}\` (${result.function})`);
+      lines.push('');
+      const results = result.results as Record<string, Record<string, number>>;
+      if (results) {
+        const groups = Object.keys(results);
+        const metrics = Object.keys(results[groups[0]] || {});
+        lines.push('| ' + [result.grouped_by, ...metrics].join(' | ') + ' |');
+        lines.push('|' + ['---', ...metrics.map(() => '---')].join('|') + '|');
+        groups.forEach((group) => {
+          const row = [group, ...metrics.map((m) => formatNumber(results[group]?.[m]))];
+          lines.push('|' + row.join(' | ') + '|');
+        });
+      }
+      break;
+
+    case 'filter_count':
+      lines.push(`**Filter:** ${result.filter}`);
+      lines.push(`**Matching Rows:** ${result.count}`);
+      if (result.sample && (result.sample as []).length > 0) {
+        lines.push('');
+        lines.push('**Sample:**');
+        lines.push('```json');
+        lines.push(JSON.stringify(result.sample, null, 2));
+        lines.push('```');
+      }
+      break;
+  }
+
+  return lines.join('\n');
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
+}
+
+function formatNumber(num: unknown): string {
+  if (typeof num === 'number') {
+    if (Number.isInteger(num)) return num.toString();
+    return num.toFixed(4);
+  }
+  return String(num);
+}
+
+function formatValue(val: unknown): string {
+  if (val === null || val === undefined) return '';
+  if (typeof val === 'number') return formatNumber(val);
+  return String(val).replace(/\|/g, '\\|');
+}

@@ -1,173 +1,143 @@
-import { createLLMClient, getLLMModel } from '@ds471/api/llm';
-import type { LLMMessage } from '@ds471/api/llm';
+import { loadSystemPromptDef, readSessionPrompt } from '@ds471/api/prompt';
+import { resolveTools } from '@ds471/api';
+import { mainRun } from '@ds471/api';
+import { PrismaClient } from '@ds471/db';
 import { NextRequest } from 'next/server';
 
 /**
- * SSE streaming endpoint for LLM chat.
+ * SSE streaming endpoint for the main orchestrator loop.
  * POST /api/chat/stream
  *
- * Body: { messages: ChatMessage[], model?: string, fileContext?: string }
+ * Body: { taskId?: string, message: string, fileContext?: string }
  *
- * Returns SSE events:
- *  - { type: 'text_delta', delta: string }
- *  - { type: 'dashboard_spec', spec: DashboardSpec }  (when LLM outputs a dashboard JSON block)
- *  - { type: 'done' }
- *  - { type: 'error', message: string }
+ * If taskId is provided, continues an existing conversation.
+ * If not, creates a new task.
  *
- * Note: We import only from @ds471/api/llm (not the barrel @ds471/api)
- * because the barrel re-exports compact-history.ts which depends on
- * @ds471/db → PrismaClient, and the generated client is not resolvable
- * by Next.js webpack at route handler compile time.
+ * Returns SSE events matching MainStreamEvent types:
+ *  - { type: 'task_created', taskId }  (sent first so client can track)
+ *  - { type: 'main_text', delta }
+ *  - { type: 'main_think', delta }
+ *  - { type: 'main_tool', callId, toolName, displayName, args }
+ *  - { type: 'main_result', callId, result, status }
+ *  - { type: 'agent_start', callId, agentName, agentDisplayName }
+ *  - { type: 'agent_text', callId, delta }
+ *  - { type: 'agent_tool', callId, toolName, displayName, args, toolCallId }
+ *  - { type: 'agent_result', callId, toolCallId, result }
+ *  - { type: 'agent_done', callId, status, summary }
+ *  - { type: 'file_artifact', id, name, content, messageId }
+ *  - { type: 'stream_done', messageId }
+ *  - { type: 'stream_error', message }
  */
 
-interface ChatMessage {
-  role: 'user' | 'assistant';
-  content: string;
+interface ChatRequest {
+  taskId?: string;
+  message: string;
+  fileContext?: string;
 }
 
 export const runtime = 'nodejs';
-export const maxDuration = 120;
+export const maxDuration = 300;
 
-const SYSTEM_PROMPT = `You are Dashboard AI, a data visualization assistant. You help users turn raw data into clear, actionable dashboards through analysis, visualization recommendations, and automated chart generation.
-
-Rules:
-- Do not fabricate data. Numbers, statistics, or trends must come from the actual uploaded file.
-- If no data file has been provided and the user asks for a dashboard, ask them to upload one first.
-- When data is provided, validate it before generating any charts.
-- Use plain language; avoid unnecessary technical jargon.
-- Keep responses short and direct.
-- Do not use emojis unless the user explicitly asks.
-
-When the user wants a dashboard or charts, generate a dashboard specification as a JSON code block tagged \`\`\`dashboard-spec.
-The JSON must follow this exact structure:
-{
-  "dashboardId": "string",
-  "title": "string",
-  "layout": { "type": "grid" | "stacked" | "tabs", "columns": number },
-  "charts": [
-    {
-      "id": "string",
-      "title": "string",
-      "spec": {
-        "type": "bar" | "line" | "pie" | "doughnut" | "scatter",
-        "data": {
-          "labels": ["string", ...],
-          "datasets": [
-            {
-              "label": "string",
-              "data": [number, ...] | [{ x: number, y: number }, ...],
-              "backgroundColor": "string" | ["string", ...],
-              "borderColor": "string" | ["string", ...],
-              "borderWidth": number,
-              "tension": number,
-              "fill": boolean
-            }
-          ]
-        },
-        "options": object
-      }
-    }
-  ]
-}
-
-Dashboard generation rules:
-- Do NOT fabricate data. If no data file was provided, ask the user to upload one first.
-- If a data file was provided, use realistic values derived from the file content.
-- Always include the \`\`\`dashboard-spec code block when generating a dashboard.
-- You may also include normal text before or after the code block to explain your work.
-- Choose appropriate chart types for the data (bar for comparisons, line for trends, pie/doughnut for segments, scatter for correlations).
-`;
+const prisma = new PrismaClient();
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { messages, model, fileContext } = body as {
-      messages: ChatMessage[];
-      model?: string;
-      fileContext?: string;
-    };
+    const body = (await req.json()) as ChatRequest;
+    const { taskId: existingTaskId, message, fileContext } = body;
 
-    if (!messages || !Array.isArray(messages) || messages.length === 0) {
-      return new Response(JSON.stringify({ error: 'Messages array is required' }), {
+    if (!message || typeof message !== 'string') {
+      return new Response(JSON.stringify({ error: 'Message is required' }), {
         status: 400,
         headers: { 'Content-Type': 'application/json' },
       });
     }
 
-    // Build LLM messages, injecting file context if present
-    const llmMessages: LLMMessage[] = [
-      { role: 'system', content: SYSTEM_PROMPT },
-    ];
+    const userId = 'default-user';
 
-    if (fileContext) {
-      llmMessages.push({
+    // Find or create task
+    let taskId: string;
+    let parentId: string | null = null;
+
+    if (existingTaskId) {
+      const task = await prisma.task.findUnique({ where: { id: existingTaskId } });
+      if (!task) {
+        return new Response(JSON.stringify({ error: 'Task not found' }), {
+          status: 404,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      taskId = existingTaskId;
+
+      // Find the last message to use as parent
+      const lastMsg = await prisma.message.findFirst({
+        where: { taskId },
+        orderBy: { createdAt: 'desc' },
+        select: { id: true },
+      });
+      parentId = lastMsg?.id ?? null;
+    } else {
+      const task = await prisma.task.create({
+        data: { userId, type: 'dashboard', title: 'New conversation' },
+      });
+      taskId = task.id;
+    }
+
+    // Persist user message
+    const fullMessage = fileContext
+      ? `[Data file context — use this as the source of truth for any analysis or chart data]:\n${fileContext}\n\n${message}`
+      : message;
+
+    const userMsg = await prisma.message.create({
+      data: {
+        taskId,
         role: 'user',
-        content: `[Data file context — use this as the source of truth for any analysis or chart data]:\n${fileContext}`,
-      });
-      llmMessages.push({
-        role: 'assistant',
-        content: 'Understood. I will use the provided data file as the source for all analysis and charts.',
-      });
-    }
+        content: fullMessage,
+        parentId,
+      },
+    });
 
-    for (const msg of messages) {
-      llmMessages.push({ role: msg.role, content: msg.content });
-    }
+    // Load system prompt (behavior rules) + session prompt (workflow + tools)
+    const systemDef = loadSystemPromptDef('main');
+    const sessionPrompt = readSessionPrompt('session-main');
 
-    const llm = createLLMClient();
-    const selectedModel = model || getLLMModel();
+    // Resolve tools from system prompt frontmatter, fallback to session tools
+    const tools = resolveTools(systemDef.tools.length > 0 ? systemDef.tools : sessionPrompt.tools);
+
     const abortController = new AbortController();
-
-    // Set a timeout to abort the stream after 90 seconds
-    const timeout = setTimeout(() => abortController.abort(), 90_000);
 
     const stream = new ReadableStream({
       async start(controller) {
         const encoder = new TextEncoder();
-        let fullText = '';
-        let dashboardSpecSent = false;
 
         function sendEvent(data: Record<string, unknown>) {
           controller.enqueue(encoder.encode(`data: ${JSON.stringify(data)}\n\n`));
         }
 
+        // Send task ID so the frontend can reuse it for subsequent messages
+        sendEvent({ type: 'task_created', taskId });
+
         try {
-          for await (const chunk of llm.stream({
-            model: selectedModel,
-            system: SYSTEM_PROMPT,
-            messages: llmMessages,
-            limits: { output: 8192 },
-            signal: abortController.signal,
-          })) {
-            if (chunk.type === 'text_delta') {
-              fullText += chunk.delta;
-              sendEvent({ type: 'text_delta', delta: chunk.delta });
-            } else if (chunk.type === 'error') {
-              sendEvent({ type: 'error', message: chunk.message });
-              break;
-            } else if (chunk.type === 'done') {
-              // Try to extract a dashboard-spec code block from the full text
-              const specMatch = fullText.match(/```dashboard-spec\s*\n([\s\S]*?)\n```/);
-              if (specMatch && !dashboardSpecSent) {
-                try {
-                  const spec = JSON.parse(specMatch[1]!);
-                  sendEvent({ type: 'dashboard_spec', spec });
-                  dashboardSpecSent = true;
-                } catch {
-                  // Invalid JSON — skip
-                }
-              }
-              sendEvent({ type: 'done' });
-              break;
-            }
+          for await (const event of mainRun(
+            { prisma, taskId },
+            {
+              userMessage: fullMessage,
+              parentId: userMsg.id,
+              preSaved: true,
+              msgId: userMsg.id,
+              tools,
+              systemPrompt: systemDef.body,
+              sessionPrompt: sessionPrompt.prompt,
+              userId,
+              signal: abortController.signal,
+            },
+          )) {
+            sendEvent(event);
           }
         } catch (err) {
-          const message =
-            err instanceof Error ? err.message : 'Stream interrupted';
-          console.error('chat/stream error:', message);
-          sendEvent({ type: 'error', message: `Connection to model interrupted: ${message}` });
+          const msg = err instanceof Error ? err.message : 'Stream interrupted';
+          console.error('chat/stream error:', msg);
+          sendEvent({ type: 'stream_error', message: `Connection to model interrupted: ${msg}` });
         } finally {
-          clearTimeout(timeout);
           controller.close();
         }
       },

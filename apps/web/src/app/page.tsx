@@ -75,6 +75,7 @@ export default function HomePage() {
   const [isUploading, setIsUploading] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
   const [streamingText, setStreamingText] = useState('');
+  const [taskId, setTaskId] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -184,8 +185,8 @@ export default function HomePage() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            messages: [...messages, { role: 'user' as const, content: trimmed }],
-            model: selectedModel,
+            taskId: taskId || undefined,
+            message: trimmed,
             fileContext: fileContext || undefined,
           }),
           signal: abortController.signal,
@@ -226,7 +227,13 @@ export default function HomePage() {
               continue;
             }
 
-            if (event.type === 'main_text') {
+            if (event.type === 'task_created') {
+              setTaskId(event.taskId as string);
+            } else if (event.type === 'main_text') {
+              assistantText += event.delta as string;
+              setStreamingText(assistantText);
+            } else if (event.type === 'agent_text') {
+              // Sub-agent text — append to streaming output
               assistantText += event.delta as string;
               setStreamingText(assistantText);
             } else if (event.type === 'stream_error') {
@@ -278,6 +285,7 @@ export default function HomePage() {
     setMessages([]);
     setInputValue('');
     setStreamingText('');
+    setTaskId(null);
     setShowSidebar(true);
     showToast('Started a new workspace.', 'success');
   }
