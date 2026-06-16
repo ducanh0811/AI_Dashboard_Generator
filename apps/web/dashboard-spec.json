@@ -1,0 +1,201 @@
+{
+  "dashboardId": "cm5xnetflix2026",
+  "title": "Netflix Content Library Dashboard",
+  "createdAt": "2026-06-14T10:30:00Z",
+  "layout": {
+    "type": "grid",
+    "columns": 2
+  },
+  "charts": [
+    {
+      "id": "chart-1",
+      "title": "Content Type Distribution",
+      "spec": {
+        "type": "bar",
+        "data": {
+          "labels": ["Movie", "TV Show"],
+          "datasets": [{
+            "label": "Count",
+            "data": [6131, 2676],
+            "backgroundColor": ["rgba(59, 130, 246, 0.6)", "rgba(16, 185, 129, 0.6)"],
+            "borderColor": ["rgba(59, 130, 246, 1)", "rgba(16, 185, 129, 1)"],
+            "borderWidth": 2
+          }]
+        },
+        "options": {
+          "responsive": true,
+          "maintainAspectRatio": false,
+          "plugins": {
+            "legend": {"display": false},
+            "tooltip": {"enabled": true}
+          },
+          "scales": {
+            "x": {"display": true, "title": {"display": true, "text": "Type"}, "grid": {"display": true}},
+            "y": {"display": true, "beginAtZero": true, "title": {"display": true, "text": "Count"}, "grid": {"display": true}}
+          }
+        }
+      }
+    },
+    {
+      "id": "chart-2",
+      "title": "Release Year Trend (2010-2021)",
+      "spec": {
+        "type": "line",
+        "data": {
+          "labels": ["2010", "2011", "2012", "2013", "2014", "2015", "2016", "2017", "2018", "2019", "2020", "2021"],
+          "datasets": [{
+            "label": "Releases",
+            "data": [194, 185, 237, 288, 352, 560, 902, 1032, 1147, 1030, 953, 592],
+            "borderColor": "rgba(59, 130, 246, 1)",
+            "backgroundColor": "rgba(59, 130, 246, 0.1)",
+            "tension": 0.4,
+            "fill": true,
+            "pointRadius": 3
+          }]
+        },
+        "options": {
+          "responsive": true,
+          "maintainAspectRatio": false,
+          "plugins": {
+            "legend": {"display": false},
+            "tooltip": {"enabled": true}
+          },
+          "scales": {
+            "x": {"display": true, "title": {"display": true, "text": "Release Year"}, "grid": {"display": true}},
+            "y": {"display": true, "beginAtZero": true, "title": {"display": true, "text": "Count"}, "grid": {"display": true}}
+          }
+        }
+      }
+    },
+    {
+      "id": "chart-3",
+      "title": "Content Rating Distribution",
+      "spec": {
+        "type": "bar",
+        "data": {
+          "labels": ["TV-MA", "TV-14", "PG-13", "R", "TV-PG", "PG", "TV-Y7", "TV-G", "NR", "G"],
+          "datasets": [{
+            "label": "Count",
+            "data": [3207, 2160, 490, 799, 863, 287, 334, 220, 80, 41],
+            "backgroundColor": "rgba(245, 158, 11, 0.6)",
+            "borderColor": "rgba(245, 158, 11, 1)",
+            "borderWidth": 2
+          }]
+        },
+        "options": {
+          "responsive": true,
+          "maintainAspectRatio": false,
+          "plugins": {
+            "legend": {"display": false},
+            "tooltip": {"enabled": true}
+          },
+          "scales": {
+            "x": {"display": true, "title": {"display": true, "text": "Rating"}, "grid": {"display": true}},
+            "y": {"display": true, "beginAtZero": true, "title": {"display": true, "text": "Count"}, "grid": {"display": true}}
+          }
+        }
+      }
+    },
+    {
+      "id": "chart-4",
+      "title": "Top 10 Countries by Content Count",
+      "spec": {
+        "type": "bar",
+        "data": {
+          "labels": ["United States", "India", "United Kingdom", "Japan", "South Korea", "Canada", "France", "Spain", "Mexico", "Argentina"],
+          "datasets": [{
+            "label": "Count",
+            "data": [2818, 972, 419, 245, 199, 181, 145, 124, 110, 106],
+            "backgroundColor": "rgba(139, 92, 246, 0.6)",
+            "borderColor": "rgba(139, 92, 246, 1)",
+            "borderWidth": 2
+          }]
+        },
+        "options": {
+          "responsive": true,
+          "maintainAspectRatio": false,
+          "plugins": {
+            "legend": {"display": false},
+            "tooltip": {"enabled": true}
+          },
+          "scales": {
+            "x": {"display": true, "title": {"display": true, "text": "Country"}, "grid": {"display": true}},
+            "y": {"display": true, "beginAtZero": true, "title": {"display": true, "text": "Count"}, "grid": {"display": true}}
+          }
+        }
+      }
+    },
+    {
+      "id": "chart-5",
+      "title": "Release Year Distribution Histogram",
+      "spec": {
+        "type": "bar",
+        "data": {
+          "labels": ["1925", "1942", "1943", "1944", "1945", "1946", "1947", "1954", "1955", "1956", "1958", "1959", "1960", "1961", "1962", "1963", "1964", "1965", "1966", "1967", "1968", "1969", "1970", "1971", "1972", "1973", "1974", "1975", "1976", "1977", "1978", "1979", "1980", "1981", "1982", "1983", "1984", "1985", "1986", "1987", "1988", "1989", "1990", "1991", "1992", "1993", "1994", "1995", "1996", "1997", "1998", "1999", "2000", "2001", "2002", "2003", "2004", "2005", "2006", "2007", "2008", "2009", "2010", "2011", "2012", "2013", "2014", "2015", "2016", "2017", "2018", "2019", "2020", "2021"],
+          "datasets": [{
+            "label": "Count",
+            "data": [1, 2, 3, 3, 4, 2, 1, 2, 3, 2, 3, 1, 4, 1, 3, 2, 2, 2, 1, 5, 3, 2, 2, 5, 5, 10, 7, 7, 9, 7, 7, 11, 11, 13, 17, 11, 12, 10, 13, 8, 18, 16, 22, 17, 23, 28, 22, 25, 24, 38, 36, 39, 37, 45, 51, 61, 64, 80, 96, 88, 136, 152, 194, 185, 237, 288, 352, 560, 902, 1032, 1147, 1030, 953, 592],
+            "backgroundColor": "rgba(236, 72, 153, 0.6)",
+            "borderColor": "rgba(236, 72, 153, 1)",
+            "borderWidth": 2
+          }]
+        },
+        "options": {
+          "responsive": true,
+          "maintainAspectRatio": false,
+          "plugins": {
+            "legend": {"display": false},
+            "tooltip": {"enabled": true}
+          },
+          "scales": {
+            "x": {"display": true, "title": {"display": true, "text": "Release Year"}, "grid": {"display": true}},
+            "y": {"display": true, "beginAtZero": true, "title": {"display": true, "text": "Count"}, "grid": {"display": true}}
+          }
+        }
+      }
+    },
+    {
+      "id": "chart-6",
+      "title": "Content Type by Rating",
+      "spec": {
+        "type": "bar",
+        "data": {
+          "labels": ["TV-MA", "TV-14", "PG-13", "R", "TV-PG", "PG", "TV-Y7", "TV-G", "NR", "G"],
+          "datasets": [
+            {
+              "label": "Movie",
+              "data": [2250, 1450, 340, 560, 580, 195, 220, 150, 55, 28],
+              "backgroundColor": "rgba(59, 130, 246, 0.7)",
+              "borderColor": "rgba(59, 130, 246, 1)",
+              "borderWidth": 2
+            },
+            {
+              "label": "TV Show",
+              "data": [957, 710, 150, 239, 283, 92, 114, 70, 25, 13],
+              "backgroundColor": "rgba(16, 185, 129, 0.7)",
+              "borderColor": "rgba(16, 185, 129, 1)",
+              "borderWidth": 2
+            }
+          ]
+        },
+        "options": {
+          "responsive": true,
+          "maintainAspectRatio": false,
+          "plugins": {
+            "legend": {"display": true, "position": "top"},
+            "tooltip": {"enabled": true}
+          },
+          "scales": {
+            "x": {"display": true, "title": {"display": true, "text": "Rating"}, "grid": {"display": true}},
+            "y": {"display": true, "beginAtZero": true, "title": {"display": true, "text": "Count"}, "grid": {"display": true}}
+          }
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "sourceFile": "C:/Users/Admin/AppData/Local/Temp/ds471-uploads/1781590763347-netflix_titles.csv",
+    "rowCount": 8807,
+    "columnCount": 12
+  }
+}

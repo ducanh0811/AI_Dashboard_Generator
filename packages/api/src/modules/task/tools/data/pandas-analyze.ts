@@ -138,6 +138,14 @@ export const pandasAnalyze: ToolHandler = {
       const { stdout, stderr } = await execAsync(`python "${execPath}"`, {
         timeout: 30000,
         maxBuffer: 10 * 1024 * 1024,
+        env: {
+          ...process.env,
+          // Limit BLAS/OpenMP threads to prevent OpenBLAS memory allocation crashes on Windows
+          OPENBLAS_NUM_THREADS: '1',
+          OMP_NUM_THREADS: '1',
+          MKL_NUM_THREADS: '1',
+          NUMEXPR_NUM_THREADS: '1',
+        },
       });
 
       if (stderr && !stderr.includes('DeprecationWarning') && !stderr.includes('FutureWarning')) {
@@ -209,6 +217,34 @@ function buildPythonScript(
   return `import pandas as pd
 import json
 import sys
+import math
+
+def sanitize_for_json(obj):
+    """Replace NaN, Infinity, -Infinity with None for valid JSON serialization."""
+    if isinstance(obj, float):
+        if math.isnan(obj) or math.isinf(obj):
+            return None
+        return obj
+    if isinstance(obj, dict):
+        return {k: sanitize_for_json(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [sanitize_for_json(v) for v in obj]
+    return obj
+
+def safe_serialize(obj):
+    """JSON serializer that handles pandas types and sanitizes NaN/Inf."""
+    def _default(o):
+        if isinstance(o, (pd.Timestamp,)):
+            return str(o)
+        if hasattr(o, 'item'):
+            return o.item()
+        if isinstance(o, float):
+            if math.isnan(o) or math.isinf(o):
+                return None
+            return o
+        return str(o)
+    sanitized = sanitize_for_json(obj)
+    return json.dumps(sanitized, default=_default)
 
 try:
     path = ${jsonPath}
@@ -252,18 +288,51 @@ try:
     elif operation == 'describe':
         cols = opts['columns']
         if cols:
-            desc = df[cols].describe(include='all')
+            # Separate numeric vs non-numeric columns
+            num_cols = [c for c in cols if pd.api.types.is_numeric_dtype(df[c])]
+            cat_cols = [c for c in cols if not pd.api.types.is_numeric_dtype(df[c])]
+            desc_parts = {}
+            if num_cols:
+                num_desc = df[num_cols].describe()
+                desc_parts.update(num_desc.to_dict())
+            if cat_cols:
+                cat_desc = df[cat_cols].describe(include='all')
+                desc_parts.update(cat_desc.to_dict())
+            result = {
+                'statistics': desc_parts,
+                'columns_described': cols
+            }
         else:
-            desc = df.describe(include='all')
-        result = {
-            'statistics': desc.to_dict(),
-            'columns_described': list(desc.columns) if hasattr(desc, 'columns') else [desc.name]
-        }
+            # Auto: describe numeric and categorical separately
+            numeric_df = df.select_dtypes(include=['number'])
+            cat_df = df.select_dtypes(exclude=['number'])
+            desc_parts = {}
+            if len(numeric_df.columns) > 0:
+                desc_parts.update(numeric_df.describe().to_dict())
+            if len(cat_df.columns) > 0:
+                desc_parts.update(cat_df.describe(include='all').to_dict())
+            result = {
+                'statistics': desc_parts,
+                'columns_described': list(df.columns)
+            }
 
     elif operation == 'head':
         n = opts['n']
+        rows = df.head(n).to_dict('records')
+        # Replace NaN in records with None
+        clean_rows = []
+        for row in rows:
+            clean_row = {}
+            for k, v in row.items():
+                if isinstance(v, float) and (math.isnan(v) or math.isinf(v)):
+                    clean_row[k] = None
+                elif pd.isna(v):
+                    clean_row[k] = None
+                else:
+                    clean_row[k] = v
+            clean_rows.append(clean_row)
         result = {
-            'rows': df.head(n).to_dict('records'),
+            'rows': clean_rows,
             'n': n
         }
 
@@ -320,11 +389,38 @@ try:
         agg_col = opts['agg_column']
         agg_func = opts['aggregate']
         if group_col and agg_col:
-            grouped = df.groupby(group_col)[agg_col].agg([agg_func, 'count', 'std'])
+            is_numeric = pd.api.types.is_numeric_dtype(df[agg_col])
+            if is_numeric:
+                # Numeric column: can apply mean, std, sum, etc.
+                agg_list = [agg_func]
+                if agg_func != 'count':
+                    agg_list.append('count')
+                if agg_func != 'std':
+                    agg_list.append('std')
+                if agg_func not in ('min', 'max'):
+                    agg_list.extend(['min', 'max'])
+                # Remove duplicates while preserving order
+                seen = set()
+                agg_list = [x for x in agg_list if not (x in seen or seen.add(x))]
+                grouped = df.groupby(group_col)[agg_col].agg(agg_list)
+            else:
+                # Non-numeric column: only count, nunique, and first/last
+                safe_funcs = {'count', 'nunique', 'first', 'last', 'size'}
+                if agg_func in safe_funcs:
+                    agg_list = [agg_func]
+                    if agg_func != 'count':
+                        agg_list.append('count')
+                    if agg_func != 'nunique':
+                        agg_list.append('nunique')
+                    grouped = df.groupby(group_col)[agg_col].agg(agg_list)
+                else:
+                    # Fallback: count-based aggregation for string columns
+                    grouped = df.groupby(group_col)[agg_col].agg(['count', 'nunique'])
             result = {
                 'grouped_by': group_col,
                 'aggregated_column': agg_col,
                 'function': agg_func,
+                'is_numeric': is_numeric,
                 'results': grouped.to_dict()
             }
         else:
@@ -335,20 +431,33 @@ try:
         if filter_expr:
             try:
                 filtered = df.query(filter_expr)
+                sample_rows = filtered.head(5).to_dict('records')
+                # Replace NaN in sample records with None
+                clean_rows = []
+                for row in sample_rows:
+                    clean_row = {}
+                    for k, v in row.items():
+                        if isinstance(v, float) and (math.isnan(v) or math.isinf(v)):
+                            clean_row[k] = None
+                        elif pd.isna(v):
+                            clean_row[k] = None
+                        else:
+                            clean_row[k] = v
+                    clean_rows.append(clean_row)
                 result = {
                     'filter': filter_expr,
                     'count': int(len(filtered)),
-                    'sample': filtered.head(5).to_dict('records')
+                    'sample': clean_rows
                 }
             except Exception as e:
                 result = {'error': 'Invalid filter expression: ' + str(e)}
         else:
             result = {'error': 'filter expression is required'}
 
-    print(json.dumps(result, default=str))
+    print(safe_serialize(result))
 
 except Exception as e:
-    print(json.dumps({'error': str(e)}), file=sys.stderr)
+    print(safe_serialize({'error': str(e)}), file=sys.stderr)
     sys.exit(1)
 `;
 }
@@ -470,7 +579,7 @@ function formatResult(operation: string, result: Record<string, unknown>): strin
 
     case 'groupby':
       lines.push(`**Grouped by:** \`${result.grouped_by}\``);
-      lines.push(`**Aggregated:** \`${result.aggregated_column}\` (${result.function})`);
+      lines.push(`**Aggregated:** \`${result.aggregated_column}\` (${result.function}${result.is_numeric ? ', numeric' : ', categorical'})`);
       lines.push('');
       const results = result.results as Record<string, Record<string, number>>;
       if (results) {
