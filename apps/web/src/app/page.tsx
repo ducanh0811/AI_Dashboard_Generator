@@ -176,6 +176,7 @@ export default function HomePage() {
   const dropdownRef = useRef<HTMLDivElement>(null);
   const dragCounter = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
+  const receivedDashboardViaArtifact = useRef(false);
 
   const hasStarted = messages.length > 0 || Boolean(dashboardSpec);
 
@@ -253,6 +254,9 @@ export default function HomePage() {
     async (content: string) => {
       const trimmed = content.trim();
       if (!trimmed || isProcessing) return;
+
+      // Reset artifact tracking for this request
+      receivedDashboardViaArtifact.current = false;
 
       // If there's a local file that hasn't been uploaded yet, upload it first
       let fileContext = uploadedFile?.context || '';
@@ -413,10 +417,11 @@ export default function HomePage() {
               ]);
             } else if (event.type === 'file_artifact') {
               // Dashboard spec arrives as a file artifact from write_file tool.
-              // Accept any file name containing "dashboard" or ending in "spec.json".
+              // Only accept the exact filename "dashboard-spec.json" to avoid
+              // intermediate design files or analysis files overwriting the real spec.
               const artifact = event as { type: string; name: string; content: unknown };
               const nameLower = (artifact.name ?? '').toLowerCase();
-              if (nameLower === 'dashboard-spec.json' || nameLower.includes('dashboard') || nameLower.endsWith('spec.json')) {
+              if (nameLower === 'dashboard-spec.json') {
                 try {
                   // Content may be a string (normal) or already-parsed object
                   const raw = typeof artifact.content === 'string'
@@ -425,6 +430,7 @@ export default function HomePage() {
                   const parsed = JSON.parse(raw);
                   if (parsed && typeof parsed === 'object' && Array.isArray(parsed.charts)) {
                     setDashboardSpec(parsed as DashboardSpec);
+                    receivedDashboardViaArtifact.current = true;
                   }
                 } catch (e) {
                   console.error('Failed to parse dashboard spec from file_artifact', e);
@@ -439,9 +445,11 @@ export default function HomePage() {
 
         // Finalize: add assistant message
         if (assistantText) {
-          // Aggressive fallback: extract dashboard spec from LLM text when file_artifact
-          // never arrived.  Try multiple strategies to find a dashboard-like JSON object.
-          if (!dashboardSpec) {
+          // Fallback: extract dashboard spec from LLM text ONLY if no file_artifact
+          // was received during this stream. Using a ref instead of state to avoid
+          // stale closure — React state updates are async so `dashboardSpec` may
+          // still be null in this closure even after setDashboardSpec was called.
+          if (!receivedDashboardViaArtifact.current) {
             const extracted = extractDashboardSpec(assistantText);
             if (extracted) {
               setDashboardSpec(extracted);
@@ -477,7 +485,7 @@ export default function HomePage() {
         setStreamingText('');
       }
     },
-    [messages, isProcessing, localFile, uploadedFile, selectedModel, dashboardSpec],
+    [messages, isProcessing, localFile, uploadedFile, selectedModel],
   );
 
   function handleReset() {
