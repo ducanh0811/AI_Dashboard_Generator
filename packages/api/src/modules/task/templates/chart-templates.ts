@@ -27,11 +27,13 @@ export interface ChartData {
 
 export interface DatasetConfig {
   label: string;
-  data: (number | null)[];
+  data: (number | null)[] | { x: number; y: number | null }[];
   backgroundColor?: string | string[];
   borderColor?: string | string[];
   borderWidth?: number;
   fill?: boolean;
+  pointRadius?: number;
+  tension?: number;
 }
 
 export interface ChartOptions {
@@ -50,11 +52,13 @@ export interface ChartConfig {
     labels: string[];
     datasets: Array<{
       label: string;
-      data: (number | null)[];
+      data: (number | null)[] | { x: number; y: number | null }[];
       backgroundColor?: string | string[];
       borderColor?: string | string[];
       borderWidth?: number;
       fill?: boolean;
+      pointRadius?: number;
+      tension?: number;
     }>;
   };
   options: {
@@ -66,8 +70,8 @@ export interface ChartConfig {
       title?: { display: boolean; text: string };
     };
     scales?: {
-      x?: { display: boolean; grid?: { display: boolean } };
-      y?: { display: boolean; beginAtZero: boolean; grid?: { display: boolean } };
+      x?: { display: boolean; grid?: { display: boolean }; title?: { display: boolean; text: string } };
+      y?: { display: boolean; beginAtZero: boolean; grid?: { display: boolean }; title?: { display: boolean; text: string } };
     };
   };
 }
@@ -255,7 +259,7 @@ function createScatterChart(data: ChartData, options?: ChartOptions): ChartConfi
         label: d.label,
         data: d.data.map((v, idx) => ({
           x: idx,
-          y: v,
+          y: typeof v === 'number' ? v : 0,
         })),
         backgroundColor: colors[i % colors.length],
         borderColor: BORDER_COLORS[i % BORDER_COLORS.length],

@@ -18,6 +18,7 @@
     "zod": "^3.24.1"
   },
   "devDependencies": {
+    "@ds471/config": "workspace:*",
     "@types/node": "^22.10.2",
     "typescript": "^5.7.2"
   }

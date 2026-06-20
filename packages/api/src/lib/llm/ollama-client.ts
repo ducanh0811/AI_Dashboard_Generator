@@ -356,7 +356,7 @@ export function createOllamaClient(): LLMClient {
       resetIdle();
 
       const idleRace = idleAborted.then(
-        () => ({ done: true, value: undefined }) as ReadableStreamReadResult<Uint8Array>,
+        () => ({ done: true, value: undefined }) as { done: true; value: undefined },
       );
 
       const usage = { promptTokens: 0, completionTokens: 0 };

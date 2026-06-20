@@ -45,6 +45,9 @@ importers:
         specifier: ^0.0.1
         version: 0.0.1
     devDependencies:
+      '@ds471/config':
+        specifier: workspace:*
+        version: link:../../packages/config
       '@types/node':
         specifier: ^22.10.2
         version: 22.19.21
@@ -79,6 +82,9 @@ importers:
         specifier: ^3.24.1
         version: 3.25.76
     devDependencies:
+      '@ds471/config':
+        specifier: workspace:*
+        version: link:../config
       '@types/node':
         specifier: ^22.10.2
         version: 22.19.21
@@ -86,12 +92,17 @@ importers:
         specifier: ^5.7.2
         version: 5.9.3
 
+  packages/config: {}
+
   packages/db:
     dependencies:
       '@prisma/client':
         specifier: ^6.1.0
         version: 6.19.3(prisma@6.19.3(typescript@5.9.3))(typescript@5.9.3)
     devDependencies:
+      '@ds471/config':
+        specifier: workspace:*
+        version: link:../config
       prisma:
         specifier: ^6.1.0
         version: 6.19.3(typescript@5.9.3)
@@ -108,6 +119,9 @@ importers:
         specifier: ^3.24.1
         version: 3.25.76
     devDependencies:
+      '@ds471/config':
+        specifier: workspace:*
+        version: link:../config
       typescript:
         specifier: ^5.7.2
         version: 5.9.3

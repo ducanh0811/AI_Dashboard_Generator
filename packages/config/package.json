@@ -1,0 +1,6 @@
+{
+  "name": "@ds471/config",
+  "version": "0.0.0",
+  "private": true,
+  "main": "tsconfig.base.json"
+}
