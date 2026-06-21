@@ -120,32 +120,31 @@ Search for these patterns:
 
 ### 4. Build Report
 
+**IMPORTANT: Keep the report CONCISE.** The orchestrator will pass your full output to the next agent, but the user should only see a 1-line summary from your `**Summary:**` line. Focus on actionable findings, not exhaustive detail.
+
 ```markdown
-## Analysis Summary
+## Analysis
 
-### Key Findings
+**Top findings (max 3):**
+1. {1-sentence insight with key stat}
+2. {1-sentence insight with key stat}
+3. {1-sentence insight with key stat}
 
-1. **{Finding title}** — {1-sentence insight}
-   - Supporting stat: {number with context}
-   - Supporting stat: {number with context}
+**Recommended charts:**
+| # | Type | Columns | Insight |
+|---|------|---------|---------|
+| 1 | {type} | {cols} | {what it shows} |
+| 2 | {type} | {cols} | {what it shows} |
+| 3 | {type} | {cols} | {what it shows} |
 
-2. **{Finding title}** — {1-sentence insight}
-   ...
+**Data profile:** {rows} rows, key distributions in 1 line
+```
 
-### Recommended Visualizations
+Then end with your status line:
 
-| # | Chart Type | Columns | What It Shows | Why This Chart |
-|---|------------|---------|---------------|----------------|
-| 1 | line | date, revenue | Trend over time | Time series data with clear temporal pattern |
-| 2 | bar | category, count | Category comparison | Categorical data with significant differences |
-| 3 | scatter | x_metric, y_metric | Relationship | Strong correlation (r=0.82) between variables |
-
-### Data Characteristics
-
-- **Date range:** {min} to {max} ({granularity})
-- **Categories:** {top category} ({pct}%), {second} ({pct}%), ...
-- **Key metrics:** {metric1} mean={val}, {metric2} mean={val}
-- **Notable patterns:** {skewness, outliers, clusters}
+```
+**Status:** DONE
+**Summary:** {1 sentence: top insight + chart count}
 ```
 
 ## Chart Selection Rules

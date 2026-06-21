@@ -178,11 +178,14 @@ Your response MUST contain the complete JSON dashboard spec. Example:
 }
 ```
 
-After the JSON, include a brief design rationale table:
+**Do NOT include a design rationale table.** The JSON spec is sufficient — the dashboard-builder will use it directly. Adding a rationale table just adds noise.
 
-| Chart | Why This Type | Why This Position |
-|-------|---------------|-------------------|
-| chart-1 | {reason} | {reason} |
+Then end with your status line:
+
+```
+**Status:** DONE
+**Summary:** {N} charts designed for {title} — {layout type} layout
+```
 
 ## Errors
 

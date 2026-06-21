@@ -3,41 +3,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Chart, registerables } from 'chart.js';
 import { DashboardViewer } from '../components/DashboardViewer';
+import { DashboardHistorySidebar } from '../components/dashboard-history-sidebar';
+import { DashboardArtifactCard } from '../components/dashboard-artifact-card';
+import { useSessionArtifacts, type DashboardSpec } from '../lib/use-session-artifacts';
 
 Chart.register(...registerables);
 
 interface Message {
   role: 'user' | 'assistant';
   content: string;
-}
-
-interface DashboardSpec {
-  dashboardId: string;
-  title: string;
-  charts: Array<{
-    id: string;
-    title: string;
-    spec: {
-      type: string;
-      data: {
-        labels?: string[];
-        datasets: Array<{
-          label?: string;
-          data: (number | { x: number; y: number })[];
-          backgroundColor?: string | string[];
-          borderColor?: string | string[];
-          borderWidth?: number;
-          tension?: number;
-          fill?: boolean;
-        }>;
-      };
-      options?: unknown;
-    };
-  }>;
-  layout: {
-    type: 'grid' | 'stacked' | 'tabs';
-    columns?: number;
-  };
+  /** IDs of dashboard artifacts created during this message's stream */
+  artifactIds?: string[];
 }
 
 interface UploadedFile {
@@ -156,12 +132,21 @@ const MODEL_OPTIONS = [
 export default function HomePage() {
   const [uploadedFile, setUploadedFile] = useState<UploadedFile | null>(null);
   const [localFile, setLocalFile] = useState<File | null>(null);
-  const [dashboardSpec, setDashboardSpec] = useState<DashboardSpec | null>(null);
+  const {
+    artifacts: sessionArtifacts,
+    selectedArtifactId,
+    setSelectedArtifactId,
+    upsertArtifact,
+    resetArtifacts,
+    selectedSpec,
+  } = useSessionArtifacts();
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState('');
   const [selectedModel, setSelectedModel] = useState<string>(MODEL_OPTIONS[0]!.id);
   const [showModelDropdown, setShowModelDropdown] = useState(false);
   const [showSidebar, setShowSidebar] = useState(true);
+  const [showHistory, setShowHistory] = useState(false);
+  const [hasEverHadDashboard, setHasEverHadDashboard] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -176,13 +161,20 @@ export default function HomePage() {
   const dropdownRef = useRef<HTMLDivElement>(null);
   const dragCounter = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
-  const receivedDashboardViaArtifact = useRef(false);
 
-  const hasStarted = messages.length > 0 || Boolean(dashboardSpec);
+  const hasStarted = messages.length > 0 || Boolean(selectedSpec);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isProcessing, streamingText]);
+
+  // Auto-open history sidebar when the first dashboard appears
+  useEffect(() => {
+    if (selectedSpec && !hasEverHadDashboard) {
+      setHasEverHadDashboard(true);
+      setShowHistory(true);
+    }
+  }, [selectedSpec, hasEverHadDashboard]);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -207,6 +199,86 @@ export default function HomePage() {
       setToast((current) => (current?.message === message ? null : current));
     }, 3000);
   }
+
+  /** Load a task from the server and restore its dashboard spec */
+  async function loadTask(taskId: string) {
+    try {
+      const res = await fetch(`/api/tasks/${taskId}`);
+      if (!res.ok) {
+        showToast('Failed to load dashboard.', 'error');
+        return;
+      }
+      const data = await res.json();
+      setTaskId(taskId);
+      setMessages(data.firstMessage
+        ? [{ role: 'user', content: data.firstMessage }]
+        : []
+      );
+      setStreamingText('');
+      setActivityLog([]);
+
+      // Load latest dashboard as an artifact
+      if (data.dashboard?.content) {
+        try {
+          const parsed = JSON.parse(data.dashboard.content);
+          if (parsed && typeof parsed === 'object' && Array.isArray(parsed.charts)) {
+            upsertArtifact({
+              id: data.dashboard.id ?? `task-${taskId}`,
+              name: 'dashboard-spec.json',
+              content: data.dashboard.content,
+            });
+          }
+        } catch {
+          showToast('Invalid dashboard data.', 'error');
+        }
+      }
+
+      // Load archived dashboard versions as artifacts
+      if (data.archivedDashboards?.length) {
+        for (const artifact of data.archivedDashboards) {
+          upsertArtifact({
+            id: artifact.id,
+            name: artifact.name,
+            content: artifact.content,
+          });
+        }
+      }
+
+      if (!data.dashboard?.content) {
+        showToast('This task has no dashboard yet.', 'info');
+      }
+
+      // Persist last task for restore on refresh
+      try { localStorage.setItem('ds471_lastTaskId', taskId); } catch {}
+    } catch {
+      showToast('Failed to load dashboard.', 'error');
+    }
+  }
+
+  /** Load an archived dashboard version and display it */
+  function handleSelectArchived(_taskId: string, artifact: { id: string; name: string; content: string; updatedAt: string }) {
+    upsertArtifact({
+      id: artifact.id,
+      name: artifact.name,
+      content: artifact.content,
+    });
+    // Select this artifact for viewing
+    setSelectedArtifactId(artifact.id);
+    setStreamingText('');
+    setActivityLog([]);
+    showToast(`Loaded ${artifact.name.replace(/^dashboard-spec\./, '').replace(/\.json$/, '')}`, 'info');
+  }
+
+  /** Restore last task from localStorage on initial mount */
+  useEffect(() => {
+    try {
+      const lastTaskId = localStorage.getItem('ds471_lastTaskId');
+      if (lastTaskId && !taskId) {
+        loadTask(lastTaskId);
+      }
+    } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /** Upload a file to the server and store the result */
   async function uploadFileToServer(file: File): Promise<UploadedFile | null> {
@@ -254,9 +326,6 @@ export default function HomePage() {
     async (content: string) => {
       const trimmed = content.trim();
       if (!trimmed || isProcessing) return;
-
-      // Reset artifact tracking for this request
-      receivedDashboardViaArtifact.current = false;
 
       // If there's a local file that hasn't been uploaded yet, upload it first
       let fileContext = uploadedFile?.context || '';
@@ -308,6 +377,7 @@ export default function HomePage() {
         const decoder = new TextDecoder();
         let buffer = '';
         let assistantText = '';
+        const streamArtifactIds: string[] = []; // Track artifact IDs from this stream
 
         while (true) {
           const { done, value } = await reader.read();
@@ -331,6 +401,7 @@ export default function HomePage() {
 
             if (event.type === 'task_created') {
               setTaskId(event.taskId as string);
+              try { localStorage.setItem('ds471_lastTaskId', event.taskId as string); } catch {}
             } else if (event.type === 'main_text') {
               assistantText += event.delta as string;
               setStreamingText(assistantText);
@@ -417,24 +488,21 @@ export default function HomePage() {
               ]);
             } else if (event.type === 'file_artifact') {
               // Dashboard spec arrives as a file artifact from write_file tool.
-              // Only accept the exact filename "dashboard-spec.json" to avoid
-              // intermediate design files or analysis files overwriting the real spec.
-              const artifact = event as { type: string; name: string; content: unknown };
-              const nameLower = (artifact.name ?? '').toLowerCase();
-              if (nameLower === 'dashboard-spec.json') {
-                try {
-                  // Content may be a string (normal) or already-parsed object
-                  const raw = typeof artifact.content === 'string'
-                    ? artifact.content
-                    : JSON.stringify(artifact.content);
-                  const parsed = JSON.parse(raw);
-                  if (parsed && typeof parsed === 'object' && Array.isArray(parsed.charts)) {
-                    setDashboardSpec(parsed as DashboardSpec);
-                    receivedDashboardViaArtifact.current = true;
-                  }
-                } catch (e) {
-                  console.error('Failed to parse dashboard spec from file_artifact', e);
-                }
+              // Track all dashboard-spec artifacts (latest + archived versions).
+              const e = event as { type: string; id?: string; name?: string; content?: unknown; messageId?: string | null };
+              const name = e.name ?? '';
+              if (name.startsWith('dashboard-spec')) {
+                const raw = typeof e.content === 'string'
+                  ? e.content
+                  : JSON.stringify(e.content ?? '');
+                const artifactId = e.id ?? `artifact-${Date.now()}`;
+                upsertArtifact({
+                  id: artifactId,
+                  name,
+                  content: raw,
+                  messageId: e.messageId ?? null,
+                });
+                streamArtifactIds.push(artifactId);
               }
             } else if (event.type === 'stream_error') {
               showToast(event.message as string, 'error');
@@ -445,29 +513,38 @@ export default function HomePage() {
 
         // Finalize: add assistant message
         if (assistantText) {
-          // Fallback: extract dashboard spec from LLM text ONLY if no file_artifact
-          // was received during this stream. Using a ref instead of state to avoid
-          // stale closure — React state updates are async so `dashboardSpec` may
-          // still be null in this closure even after setDashboardSpec was called.
-          if (!receivedDashboardViaArtifact.current) {
+          // Fallback: extract dashboard spec from LLM text if no file_artifact was received
+          // during this stream (some LLMs embed JSON in text instead of using write_file).
+          if (streamArtifactIds.length === 0) {
             const extracted = extractDashboardSpec(assistantText);
             if (extracted) {
-              setDashboardSpec(extracted);
+              const syntheticId = `_extracted-${Date.now()}`;
+              upsertArtifact({
+                id: syntheticId,
+                name: 'dashboard-spec.json',
+                content: JSON.stringify(extracted),
+              });
+              streamArtifactIds.push(syntheticId);
             }
           }
 
-          // Strip dashboard-spec / JSON code blocks from displayed text
+          // Strip dashboard-spec / JSON code blocks from displayed text.
+          // The artifact card renders inline, so we remove the raw JSON entirely.
           const displayText = assistantText
-            .replace(/```dashboard-spec\s*\n[\s\S]*?\n```/g, '[Dashboard generated — see workspace]')
-            .replace(/```json\s*\n\{[\s\S]*?"dashboardId"[\s\S]*?\n```/g, '[Dashboard generated — see workspace]')
-            .replace(/```html[\s\S]*?```/g, '[Dashboard code — rendering as interactive preview in workspace]');
-          setMessages((current) => [...current, { role: 'assistant', content: displayText }]);
-        } else if (dashboardSpec) {
+            .replace(/```dashboard-spec\s*\n[\s\S]*?\n```/g, '')
+            .replace(/```json\s*\n\{[\s\S]*?"dashboardId"[\s\S]*?\n```/g, '')
+            .replace(/```html[\s\S]*?```/g, '[Dashboard code rendered in workspace]');
+          setMessages((current) => [...current, {
+            role: 'assistant',
+            content: displayText,
+            artifactIds: streamArtifactIds.length > 0 ? [...streamArtifactIds] : undefined,
+          }]);
+        } else if (selectedSpec) {
           setMessages((current) => [
             ...current,
             {
               role: 'assistant',
-              content: `I created a dashboard with ${dashboardSpec.charts.length} charts. Review it in the workspace.`,
+              content: `I created a dashboard with ${selectedSpec.charts.length} charts. Review it in the workspace.`,
             },
           ]);
         }
@@ -485,20 +562,23 @@ export default function HomePage() {
         setStreamingText('');
       }
     },
-    [messages, isProcessing, localFile, uploadedFile, selectedModel],
+    [messages, isProcessing, localFile, uploadedFile, selectedModel, upsertArtifact],
   );
 
   function handleReset() {
     abortRef.current?.abort();
     setLocalFile(null);
     setUploadedFile(null);
-    setDashboardSpec(null);
+    resetArtifacts();
     setMessages([]);
     setInputValue('');
     setStreamingText('');
     setActivityLog([]);
     setTaskId(null);
+    setHasEverHadDashboard(false);
+    setShowHistory(false);
     setShowSidebar(true);
+    try { localStorage.removeItem('ds471_lastTaskId'); } catch {}
     showToast('Started a new workspace.', 'success');
   }
 
@@ -535,18 +615,18 @@ export default function HomePage() {
   const chatPanel = (
     <div
       className={`flex h-full min-h-0 flex-col ${
-        dashboardSpec
+        selectedSpec
           ? 'bg-white'
           : 'bg-[radial-gradient(circle_at_50%_42%,#d9efff_0%,#f3faff_38%,#ffffff_78%)]'
       }`}
     >
       <div
         className={`flex items-center justify-between px-4 py-3 ${
-          dashboardSpec ? 'border-b border-slate-200' : ''
+          selectedSpec ? 'border-b border-slate-200' : ''
         }`}
       >
         <div className="flex min-w-0 items-center gap-2">
-          {dashboardSpec ? (
+          {selectedSpec ? (
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm">
               <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 19h16M7 16V9m5 7V5m5 11v-4" />
@@ -554,7 +634,7 @@ export default function HomePage() {
             </div>
           ) : null}
           <div className="min-w-0">
-            <p className={`${dashboardSpec ? 'text-sm' : 'text-base'} truncate font-semibold text-slate-900`}>
+            <p className={`${selectedSpec ? 'text-sm' : 'text-base'} truncate font-semibold text-slate-900`}>
               AI Dashboard
             </p>
             <p className="truncate text-xs text-slate-500">{modelLabel}</p>
@@ -573,7 +653,7 @@ export default function HomePage() {
             </svg>
           </button>
 
-          {dashboardSpec && (
+          {selectedSpec && (
             <button
               type="button"
               onClick={() => setShowSidebar(false)}
@@ -588,8 +668,8 @@ export default function HomePage() {
         </div>
       </div>
 
-      <div className={`flex-1 overflow-y-auto ${dashboardSpec ? 'p-4' : 'px-4 pb-6 pt-5'}`}>
-        <div className={dashboardSpec ? 'space-y-4' : 'mx-auto flex w-full max-w-3xl flex-col gap-5'}>
+      <div className={`flex-1 overflow-y-auto ${selectedSpec ? 'p-4' : 'px-4 pb-6 pt-5'}`}>
+        <div className={selectedSpec ? 'space-y-4' : 'mx-auto flex w-full max-w-3xl flex-col gap-5'}>
           {messages.length === 0 ? (
           <div className="flex h-full min-h-64 flex-col items-center justify-center text-center">
             <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
@@ -603,21 +683,43 @@ export default function HomePage() {
             </p>
           </div>
         ) : (
-          messages.map((message, index) => (
-            <div key={`${message.role}-${index}`} className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-              <div
-                className={`whitespace-pre-wrap rounded-3xl px-4 py-3 text-sm leading-6 ${
-                  message.role === 'user'
-                    ? 'max-w-[84%] rounded-br-lg bg-slate-900 text-white shadow-sm'
-                    : dashboardSpec
-                      ? 'max-w-[84%] rounded-bl-lg border border-slate-200 bg-slate-50 text-slate-800 shadow-sm'
-                      : 'max-w-full rounded-bl-lg bg-white/70 text-slate-800 shadow-[0_8px_24px_rgba(15,23,42,0.07)] ring-1 ring-slate-200/70 backdrop-blur'
-                }`}
-              >
-                {message.content}
+          messages.map((message, index) => {
+            const artifactCards = message.role === 'assistant' && message.artifactIds
+              ? message.artifactIds
+                  .map((aid) => sessionArtifacts.find((a) => a.id === aid))
+                  .filter((a): a is typeof sessionArtifacts[number] => a != null && a.parsed != null)
+              : [];
+
+            return (
+              <div key={`${message.role}-${index}`} className="flex flex-col gap-1.5">
+                <div className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                  <div
+                    className={`whitespace-pre-wrap rounded-3xl px-4 py-3 text-sm leading-6 ${
+                      message.role === 'user'
+                        ? 'max-w-[84%] rounded-br-lg bg-slate-900 text-white shadow-sm'
+                        : selectedSpec
+                          ? 'max-w-[84%] rounded-bl-lg border border-slate-200 bg-slate-50 text-slate-800 shadow-sm'
+                          : 'max-w-full rounded-bl-lg bg-white/70 text-slate-800 shadow-[0_8px_24px_rgba(15,23,42,0.07)] ring-1 ring-slate-200/70 backdrop-blur'
+                    }`}
+                  >
+                    {message.content}
+                  </div>
+                </div>
+                {artifactCards.length > 0 && (
+                  <div className="flex flex-col gap-1.5 pl-1">
+                    {artifactCards.map((artifact) => (
+                      <DashboardArtifactCard
+                        key={artifact.id}
+                        artifact={artifact}
+                        isSelected={selectedArtifactId === artifact.id}
+                        onClick={(id) => setSelectedArtifactId(id)}
+                      />
+                    ))}
+                  </div>
+                )}
               </div>
-            </div>
-          ))
+            );
+          })
         )}
 
         {/* Activity log — shows tool calls, agent events */}
@@ -659,7 +761,7 @@ export default function HomePage() {
           <div className="flex justify-start">
             <div
               className={`whitespace-pre-wrap rounded-3xl rounded-bl-lg px-4 py-3 text-sm leading-6 text-slate-800 ${
-                dashboardSpec
+                selectedSpec
                   ? 'max-w-[84%] border border-slate-200 bg-slate-50 shadow-sm'
                   : 'max-w-full bg-white/70 shadow-[0_8px_24px_rgba(15,23,42,0.07)] ring-1 ring-slate-200/70 backdrop-blur'
               }`}
@@ -675,7 +777,7 @@ export default function HomePage() {
           <div className="flex justify-start">
             <div
               className={`rounded-3xl rounded-bl-lg px-4 py-3 ${
-                dashboardSpec
+                selectedSpec
                   ? 'border border-slate-200 bg-slate-50'
                   : 'bg-white/70 shadow-[0_8px_24px_rgba(15,23,42,0.07)] ring-1 ring-slate-200/70 backdrop-blur'
               }`}
@@ -694,7 +796,7 @@ export default function HomePage() {
 
       <div
         className={`p-4 ${
-          dashboardSpec ? 'border-t border-slate-200 bg-white' : 'bg-white/0 pb-6 sm:pb-8'
+          selectedSpec ? 'border-t border-slate-200 bg-white' : 'bg-white/0 pb-6 sm:pb-8'
         }`}
       >
         {/* File indicator */}
@@ -722,7 +824,7 @@ export default function HomePage() {
 
         <div
           className={`mx-auto flex max-w-3xl items-center gap-2 bg-white px-3 transition focus-within:ring-blue-200 ${
-            dashboardSpec
+            selectedSpec
               ? 'rounded-2xl border border-slate-200 py-2 focus-within:border-blue-400'
               : 'h-16 rounded-full shadow-[0_10px_30px_rgba(15,23,42,0.14)] ring-1 ring-slate-200/70'
           }`}
@@ -732,14 +834,14 @@ export default function HomePage() {
             onClick={() => fileInputRef.current?.click()}
             disabled={isUploading}
             className={`shrink-0 text-slate-900 transition hover:bg-slate-100 disabled:opacity-40 ${
-              dashboardSpec
+              selectedSpec
                 ? 'rounded-lg p-2 text-slate-500 hover:text-slate-900'
                 : 'flex h-11 w-11 items-center justify-center rounded-full'
             }`}
             title="Attach data file"
           >
-            <svg className={dashboardSpec ? 'h-4 w-4' : 'h-7 w-7'} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={dashboardSpec ? 2 : 1.8} d="M12 5v14m7-7H5" />
+            <svg className={selectedSpec ? 'h-4 w-4' : 'h-7 w-7'} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={selectedSpec ? 2 : 1.8} d="M12 5v14m7-7H5" />
             </svg>
           </button>
           <input
@@ -750,9 +852,9 @@ export default function HomePage() {
             onKeyDown={(event) => {
               if (event.key === 'Enter') handleSendMessage(inputValue);
             }}
-            placeholder={dashboardSpec ? 'Ask the AI to analyze your data...' : 'Hỏi Gemini'}
+            placeholder={selectedSpec ? 'Ask the AI to analyze your data...' : 'Hỏi Gemini'}
             className={`min-w-0 flex-1 bg-transparent text-slate-900 outline-none placeholder:text-slate-500 ${
-              dashboardSpec ? 'text-sm' : 'text-base sm:text-lg'
+              selectedSpec ? 'text-sm' : 'text-base sm:text-lg'
             }`}
           />
           <button
@@ -760,13 +862,13 @@ export default function HomePage() {
             disabled={isProcessing || !inputValue.trim()}
             onClick={() => handleSendMessage(inputValue)}
             className={`flex shrink-0 items-center justify-center rounded-full text-white transition disabled:cursor-not-allowed disabled:opacity-40 ${
-              dashboardSpec
+              selectedSpec
                 ? 'h-9 w-9 bg-blue-600 hover:bg-blue-700'
                 : 'h-11 w-11 bg-slate-900 hover:bg-slate-800'
             }`}
             title="Send"
           >
-            <svg className={dashboardSpec ? 'h-4 w-4' : 'h-5 w-5'} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className={selectedSpec ? 'h-4 w-4' : 'h-5 w-5'} fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12h14m-6-6l6 6-6 6" />
             </svg>
           </button>
@@ -945,12 +1047,23 @@ export default function HomePage() {
             </div>
           </section>
         </main>
-      ) : !dashboardSpec ? (
+      ) : !selectedSpec ? (
         <main className="flex h-screen w-full flex-col">
           {chatPanel}
         </main>
       ) : (
-        <main className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        <main className="flex min-h-0 flex-1">
+          {/* Dashboard history sidebar — only shown when dashboard exists */}
+          <DashboardHistorySidebar
+            activeTaskId={taskId}
+            onSelectTask={(id) => loadTask(id)}
+            onSelectArchived={handleSelectArchived}
+            onNewDashboard={handleReset}
+            isOpen={showHistory}
+            onToggle={() => setShowHistory((v) => !v)}
+          />
+
+          <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
           {showSidebar && <aside className="h-[45vh] border-b border-slate-200 lg:h-screen lg:w-96 lg:border-b-0 lg:border-r">{chatPanel}</aside>}
 
           <section className="flex min-h-0 flex-1 flex-col">
@@ -969,8 +1082,8 @@ export default function HomePage() {
                   </button>
                 )}
                 <div className="min-w-0">
-                  <h2 className="truncate text-base font-semibold text-slate-900">{dashboardSpec.title}</h2>
-                  <p className="text-xs text-slate-500">{dashboardSpec.charts.length} charts generated</p>
+                  <h2 className="truncate text-base font-semibold text-slate-900">{selectedSpec?.title ?? 'Dashboard'}</h2>
+                  <p className="text-xs text-slate-500">{selectedSpec?.charts.length ?? 0} charts generated</p>
                 </div>
               </div>
 
@@ -982,9 +1095,19 @@ export default function HomePage() {
             </header>
 
             <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
-              <DashboardViewer spec={dashboardSpec} />
+              {selectedSpec ? (
+                <DashboardViewer spec={selectedSpec} />
+              ) : taskId ? (
+                <div className="flex h-full items-center justify-center">
+                  <div className="text-center">
+                    <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-blue-600" />
+                    <p className="text-sm text-slate-500">Loading dashboard...</p>
+                  </div>
+                </div>
+              ) : null}
             </div>
           </section>
+          </div>
         </main>
       )}
     </div>

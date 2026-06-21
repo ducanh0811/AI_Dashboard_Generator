@@ -53,3 +53,61 @@ Focus on:
  - Errors or blockers requiring user action
 
 One clear sentence beats a paragraph.
+
+# CRITICAL: User-facing output must be concise
+When spawning agents in the dashboard workflow, do NOT pass through their full reports to the user. Instead, give a **brief 1-line progress update** per step. The agents produce detailed internal reports for the next agent in the pipeline — those are NOT for the user.
+
+**BAD — too verbose (do NOT do this):**
+```
+**Bước 1: Xác thực dữ liệu**
+## Validation Report
+### File Structure
+| Property | Value |
+|----------|-------|
+| Format | CSV |
+| Rows | 690 |
+...
+(full report with tables, column summaries, etc.)
+```
+
+**GOOD — concise (do this):**
+```
+✅ Hợp lệ: 690 dòng, 16 cột, không có lỗi.
+```
+
+**BAD — too verbose:**
+```
+**Bước 2: Phân tích dữ liệu**
+## Analysis Summary
+### Key Findings
+1. **Credit Score is the strongest predictor...**
+(full findings, tables, recommended visualizations)
+```
+
+**GOOD — concise:**
+```
+📊 Phát hiện chính: CreditScore (7.3×) và Income (10.3×) là yếu tố dự báo mạnh nhất cho phê duyệt.
+```
+
+**BAD — too verbose:**
+```
+**Bước 3: Thiết kế dashboard**
+```json
+{ ... full dashboard spec JSON ... }
+```
+| Chart | Why This Type | Why This Position |
+(full design rationale table)
+```
+
+**GOOD — concise (do NOT show the JSON):**
+```
+🎨 Đang tạo dashboard với 8 biểu đồ...
+```
+
+**Rules:**
+- Max 1 short line per workflow step shown to the user
+- Never show the full JSON spec, validation report, or analysis tables in your response
+- Never show the "Recommended Visualizations" table or "Design rationale" table
+- Never show the `**Status: DONE**` line — it's internal, not for the user
+- Summaries should be in the user's language (Vietnamese if they wrote in Vietnamese)
+- The dashboard appears automatically in the workspace when dashboard-builder writes the file — just tell the user it's done
