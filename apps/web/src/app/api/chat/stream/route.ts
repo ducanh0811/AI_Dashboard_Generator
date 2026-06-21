@@ -42,6 +42,7 @@ export const maxDuration = 300;
 const prisma = new PrismaClient();
 
 export async function POST(req: NextRequest) {
+  console.log("DATABASE_URL =", process.env.DATABASE_URL);
   try {
     const body = (await req.json()) as ChatRequest;
     const { taskId: existingTaskId, message, fileContext, filePath } = body;

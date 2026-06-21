@@ -1,0 +1,54 @@
+Agent: Data Analyzer
+
+Tool:
+- pandas-analyze
+
+Vai trò:
+- Khám phá dữ liệu
+- Phân tích KPI
+- Phân tích đa bảng
+- Đề xuất trực quan hóa
+
+Lý do sử dụng tool:
+- Summary statistics
+- Correlation analysis
+- GroupBy aggregation
+- KPI computation
+- Cross-table analysis
+
+Cải tiến:
+- Multi-table support
+- Schema discovery
+- Relationship discovery
+- Join validation
+- KPI discovery
+- Cross-table insights
+
+
+
+
+
+
+Agent: Data Analyzer Reviewer
+
+Tool:
+- pandas-analyze (optional)
+
+Vai trò:
+- Kiểm tra chất lượng phân tích
+- Đánh giá KPI
+- Đánh giá insight
+- Đánh giá visualization
+
+Tiêu chí:
+- Insight có số liệu hỗ trợ
+- KPI quan trọng không bị thiếu
+- Có sử dụng dữ liệu liên bảng
+- Visualization phù hợp
+
+Output:
+- Score (0-100)
+- PASS / FAIL
+- Missing KPIs
+- Missing Insights
+- Improvement Suggestions

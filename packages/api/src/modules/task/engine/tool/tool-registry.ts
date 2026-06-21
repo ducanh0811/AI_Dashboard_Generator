@@ -9,6 +9,7 @@ import { spawnAgent } from '../../tools/plugin/spawn-agent';
 import { getSkillTool } from '../../tools/plugin/get-skill';
 import { getToolTool } from '../../tools/plugin/get-tool';
 import { pandasAnalyze } from '../../tools/data/pandas-analyze';
+import { dataAnalyzerTool } from '../../tools/data/data-analyzer-tool';
 
 const _baseTools: ToolHandler[] = [
   readFileTool,
@@ -21,6 +22,7 @@ const _baseTools: ToolHandler[] = [
   getSkillTool,
   getToolTool,
   pandasAnalyze,
+  dataAnalyzerTool,
 ];
 
 export const MAIN_TOOLS: ToolHandler[] = [..._baseTools];
@@ -32,6 +34,7 @@ export const AGENT_TOOLS: ToolHandler[] = [
   editFileTool,
   listFileTool,
   pandasAnalyze,
+  dataAnalyzerTool,
 ];
 
 export const agentToolsMap = new Map(AGENT_TOOLS.map((t) => [t.name, t]));

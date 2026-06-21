@@ -187,7 +187,7 @@ const config = {
       "value": "prisma-client-js"
     },
     "output": {
-      "value": "E:\\DS_471\\packages\\db\\generated",
+      "value": "C:\\Users\\ACER\\DS_471_AI_Dashboard\\packages\\db\\generated",
       "fromEnvVar": null
     },
     "config": {
@@ -201,11 +201,11 @@ const config = {
       }
     ],
     "previewFeatures": [],
-    "sourceFilePath": "E:\\DS_471\\packages\\db\\prisma\\schema.prisma",
+    "sourceFilePath": "C:\\Users\\ACER\\DS_471_AI_Dashboard\\packages\\db\\prisma\\schema.prisma",
     "isCustomOutput": true
   },
   "relativeEnvPaths": {
-    "rootEnvPath": "../.env",
+    "rootEnvPath": null,
     "schemaEnvPath": "../.env"
   },
   "relativePath": "../prisma",
@@ -215,7 +215,6 @@ const config = {
     "db"
   ],
   "activeProvider": "postgresql",
-  "postinstall": false,
   "inlineDatasources": {
     "db": {
       "url": {
