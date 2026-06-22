@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTheme } from '../lib/theme-provider';
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -64,6 +65,67 @@ function versionLabel(name: string): string {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Icons (inline SVG components)                                      */
+/* ------------------------------------------------------------------ */
+
+function IconSidebarToggle({ className }: { className?: string }) {
+  return (
+    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+    </svg>
+  );
+}
+
+function IconPlus({ className }: { className?: string }) {
+  return (
+    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M12 5v14m7-7H5" />
+    </svg>
+  );
+}
+
+function IconSearch({ className, style }: { className?: string; style?: React.CSSProperties }) {
+  return (
+    <svg className={className} style={style} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+    </svg>
+  );
+}
+
+function IconX({ className, style }: { className?: string; style?: React.CSSProperties }) {
+  return (
+    <svg className={className} style={style} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+    </svg>
+  );
+}
+
+function IconChevron({ className }: { className?: string }) {
+  return (
+    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+    </svg>
+  );
+}
+
+function IconDocument({ className, style }: { className?: string; style?: React.CSSProperties }) {
+  return (
+    <svg className={className} style={style} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+    </svg>
+  );
+}
+
+function IconSpinner({ className, style }: { className?: string; style?: React.CSSProperties }) {
+  return (
+    <svg className={className} style={style} fill="none" viewBox="0 0 24 24">
+      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+    </svg>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /*  Component                                                          */
 /* ------------------------------------------------------------------ */
 
@@ -75,6 +137,7 @@ export function DashboardHistorySidebar({
   isOpen,
   onToggle,
 }: DashboardHistorySidebarProps) {
+  const { theme } = useTheme();
   const [tasks, setTasks] = useState<TaskSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -186,31 +249,29 @@ export function DashboardHistorySidebar({
   /* ---- Render ---- */
   return (
     <aside
-      className="flex h-full shrink-0 flex-col border-r border-slate-200 bg-white transition-[width] duration-300 ease-in-out"
-      style={{ width: isOpen ? 280 : 52 }}
+      className="flex h-full shrink-0 flex-col border-r transition-[width] duration-300 ease-in-out"
+      style={{
+        width: isOpen ? 280 : 56,
+        backgroundColor: 'var(--sidebar-bg)',
+        borderColor: 'var(--sidebar-border)',
+      }}
     >
       {/* ── Header ── */}
-      <div className="flex h-12 shrink-0 items-center border-b border-slate-100 px-2">
+      <div className="flex h-12 shrink-0 items-center border-b px-2" style={{ borderColor: 'var(--border-subtle)' }}>
         {/* Toggle button */}
         <button
           type="button"
           onClick={onToggle}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-[var(--surface-2)]"
+          style={{ color: 'var(--on-surface-dim)' }}
           title={isOpen ? 'Collapse sidebar' : 'Expand sidebar'}
         >
-          <svg
-            className={`h-4 w-4 transition-transform duration-200 ${isOpen ? '' : 'rotate-180'}`}
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-          </svg>
+          <IconSidebarToggle className={`h-4 w-4 transition-transform duration-200 ${isOpen ? '' : 'rotate-180'}`} />
         </button>
 
         {/* Title — only when expanded */}
         {isOpen && (
-          <h3 className="ml-1 text-sm font-semibold text-slate-800">History</h3>
+          <h3 className="ml-1 text-sm font-semibold" style={{ color: 'var(--on-surface)' }}>History</h3>
         )}
 
         {/* New button */}
@@ -218,33 +279,35 @@ export function DashboardHistorySidebar({
           <button
             type="button"
             onClick={onNewDashboard}
-            className="ml-auto flex h-7 items-center gap-1 rounded-md bg-blue-600 px-2 text-xs font-medium text-white shadow-sm transition-colors hover:bg-blue-700 active:scale-[0.97]"
+            className="ml-auto flex h-7 items-center gap-1 rounded-full px-3 text-xs font-medium text-white shadow-sm transition-colors active:scale-[0.97]"
+            style={{ backgroundColor: 'var(--accent)' }}
+            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--accent-hover)'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'var(--accent)'; }}
             title="New dashboard"
           >
-            <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M12 5v14m7-7H5" />
-            </svg>
+            <IconPlus className="h-3 w-3" />
             New
           </button>
         ) : (
           <button
             type="button"
             onClick={onNewDashboard}
-            className="mt-2 flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-blue-50 hover:text-blue-600"
+            className="mt-2 flex h-8 w-8 items-center justify-center rounded-lg transition-colors"
+            style={{ color: 'var(--accent)' }}
+            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--accent-faint)'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
             title="New dashboard"
           >
-            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v14m7-7H5" />
-            </svg>
+            <IconPlus className="h-4 w-4" />
           </button>
         )}
       </div>
 
       {/* ── Collapsed: icon strip ── */}
       {!isOpen && (
-        <div className="flex flex-1 flex-col items-center gap-1 overflow-y-auto px-1.5 py-2">
+        <div className="flex flex-1 flex-col items-center gap-1 overflow-y-auto px-1.5 py-2 custom-scrollbar">
           {loading ? (
-            <div className="mt-4 h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-blue-600" />
+            <IconSpinner className="mt-4 h-5 w-5 animate-spin" style={{ color: 'var(--accent)', borderTopColor: 'var(--surface-3)' }} />
           ) : (
             tasks.slice(0, 8).map((task) => {
               const isActive = task.id === activeTaskId;
@@ -253,28 +316,29 @@ export function DashboardHistorySidebar({
                   key={task.id}
                   type="button"
                   onClick={() => onSelectTask(task.id)}
-                  className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
-                    isActive
-                      ? 'bg-blue-50 text-blue-600'
-                      : 'text-slate-400 hover:bg-slate-50 hover:text-slate-600'
-                  }`}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors"
+                  style={{
+                    backgroundColor: isActive ? 'var(--accent-faint)' : 'transparent',
+                    color: isActive ? 'var(--accent)' : 'var(--on-surface-faint)',
+                  }}
                   title={task.title}
                 >
                   <span
-                    className={`h-2.5 w-2.5 rounded-full ${
-                      isActive
-                        ? 'bg-blue-600'
+                    className="h-2.5 w-2.5 rounded-full"
+                    style={{
+                      backgroundColor: isActive
+                        ? 'var(--accent)'
                         : task.hasDashboard
-                          ? 'bg-emerald-500'
-                          : 'bg-slate-300'
-                    }`}
+                          ? '#22c55e' /* emerald-500 */
+                          : 'var(--surface-4)',
+                    }}
                   />
                 </button>
               );
             })
           )}
           {tasks.length > 8 && (
-            <span className="mt-1 text-[10px] text-slate-400">+{tasks.length - 8}</span>
+            <span className="mt-1 text-[10px]" style={{ color: 'var(--on-surface-faint)' }}>+{tasks.length - 8}</span>
           )}
         </div>
       )}
@@ -284,27 +348,29 @@ export function DashboardHistorySidebar({
         <>
           {/* Search */}
           {tasks.length > 3 && (
-            <div className="shrink-0 border-b border-slate-100 px-3 py-2">
+            <div className="shrink-0 border-b px-3 py-2" style={{ borderColor: 'var(--border-subtle)' }}>
               <div className="relative">
-                <svg className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
+                <IconSearch className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2" style={{ color: 'var(--on-surface-faint)' }} />
                 <input
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search..."
-                  className="h-7 w-full rounded-md border border-slate-200 bg-slate-50 pl-7 pr-2 text-xs text-slate-800 outline-none placeholder:text-slate-400 transition focus:border-blue-300 focus:bg-white focus:ring-1 focus:ring-blue-100"
+                  className="h-7 w-full rounded-md border pl-7 pr-7 text-xs outline-none transition focus:ring-1"
+                  style={{
+                    backgroundColor: 'var(--surface-2)',
+                    borderColor: 'var(--border-subtle)',
+                    color: 'var(--on-surface)',
+                  }}
                 />
                 {search && (
                   <button
                     type="button"
                     onClick={() => setSearch('')}
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:text-slate-600"
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 transition-colors"
+                    style={{ color: 'var(--on-surface-faint)' }}
                   >
-                    <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                    </svg>
+                    <IconX className="h-3 w-3" />
                   </button>
                 )}
               </div>
@@ -312,44 +378,43 @@ export function DashboardHistorySidebar({
           )}
 
           {/* Task list */}
-          <div className="min-h-0 flex-1 overflow-y-auto" ref={listRef}>
+          <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar" ref={listRef}>
             {loading ? (
               <div className="flex flex-col items-center justify-center py-12">
-                <div className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-blue-600" />
-                <p className="mt-2 text-xs text-slate-400">Loading...</p>
+                <IconSpinner className="h-5 w-5 animate-spin" style={{ color: 'var(--accent)', borderTopColor: 'var(--surface-3)' }} />
+                <p className="mt-2 text-xs" style={{ color: 'var(--on-surface-faint)' }}>Loading...</p>
               </div>
             ) : tasks.length === 0 ? (
               <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-                <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100">
-                  <svg className="h-5 w-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                  </svg>
+                <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl" style={{ backgroundColor: 'var(--surface-2)' }}>
+                  <IconDocument className="h-5 w-5" style={{ color: 'var(--on-surface-faint)' }} />
                 </div>
-                <p className="text-sm font-medium text-slate-600">No dashboards yet</p>
-                <p className="mt-1 text-xs leading-5 text-slate-400">
+                <p className="text-sm font-medium" style={{ color: 'var(--on-surface)' }}>No dashboards yet</p>
+                <p className="mt-1 text-xs leading-5" style={{ color: 'var(--on-surface-faint)' }}>
                   Upload data and ask the AI to create your first dashboard.
                 </p>
                 <button
                   type="button"
                   onClick={onNewDashboard}
-                  className="mt-3 flex h-7 items-center gap-1 rounded-md bg-blue-600 px-2.5 text-xs font-medium text-white shadow-sm transition hover:bg-blue-700 active:scale-[0.97]"
+                  className="mt-3 flex h-7 items-center gap-1 rounded-full px-3 text-xs font-medium text-white shadow-sm transition active:scale-[0.97]"
+                  style={{ backgroundColor: 'var(--accent)' }}
+                  onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--accent-hover)'; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'var(--accent)'; }}
                 >
-                  <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M12 5v14m7-7H5" />
-                  </svg>
+                  <IconPlus className="h-3 w-3" />
                   Create
                 </button>
               </div>
             ) : filtered.length === 0 ? (
               <div className="px-4 py-8 text-center">
-                <p className="text-xs text-slate-400">No dashboards match &ldquo;{search}&rdquo;</p>
+                <p className="text-xs" style={{ color: 'var(--on-surface-faint)' }}>No dashboards match &ldquo;{search}&rdquo;</p>
               </div>
             ) : (
               <nav aria-label="Dashboard history" className="py-1">
                 {groups.map((group) => (
                   <div key={group.label} className="mb-0.5">
-                    <div className="sticky top-0 z-10 bg-white/90 px-3 py-1 backdrop-blur-sm">
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    <div className="sticky top-0 z-10 px-3 py-1 backdrop-blur-sm" style={{ backgroundColor: 'color-mix(in srgb, var(--sidebar-bg) 90%, transparent)' }}>
+                      <p className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--on-surface-faint)' }}>
                         {group.label}
                       </p>
                     </div>
@@ -363,36 +428,36 @@ export function DashboardHistorySidebar({
                               type="button"
                               onClick={() => onSelectTask(task.id)}
                               data-active={isActive || undefined}
-                              className={`group relative flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors duration-100 ${
-                                isActive
-                                  ? 'bg-blue-50 text-blue-900'
-                                  : 'text-slate-700 hover:bg-slate-50'
-                              }`}
+                              className="group relative flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors duration-100"
+                              style={{
+                                backgroundColor: isActive ? 'var(--accent-faint)' : 'transparent',
+                                color: isActive ? 'var(--accent)' : 'var(--on-surface)',
+                              }}
+                              onMouseEnter={(e) => { if (!isActive) e.currentTarget.style.backgroundColor = 'var(--surface-2)'; }}
+                              onMouseLeave={(e) => { if (!isActive) e.currentTarget.style.backgroundColor = 'transparent'; }}
                             >
                               {/* Status dot */}
                               <span
-                                className={`h-2 w-2 shrink-0 rounded-full ${
-                                  isActive
-                                    ? 'bg-blue-600 ring-2 ring-blue-200'
+                                className="h-2 w-2 shrink-0 rounded-full"
+                                style={{
+                                  backgroundColor: isActive
+                                    ? 'var(--accent)'
                                     : task.hasDashboard
-                                      ? 'bg-emerald-500'
-                                      : 'bg-slate-300'
-                                }`}
+                                      ? '#22c55e' /* emerald-500 */
+                                      : 'var(--surface-4)',
+                                  ...(isActive ? { boxShadow: '0 0 0 2px var(--accent-faint)' } : {}),
+                                }}
                               />
 
                               {/* Title + meta */}
                               <div className="min-w-0 flex-1">
-                                <p className={`truncate text-[13px] leading-snug ${
-                                  isActive ? 'font-semibold' : 'font-medium'
-                                }`}>
+                                <p className={`truncate text-[13px] leading-snug ${isActive ? 'font-semibold' : 'font-medium'}`}>
                                   {task.title}
                                 </p>
-                                <p className={`mt-0.5 flex items-center gap-1.5 text-[11px] leading-tight ${
-                                  isActive ? 'text-blue-500' : 'text-slate-400'
-                                }`}>
+                                <p className="mt-0.5 flex items-center gap-1.5 text-[11px] leading-tight" style={{ color: isActive ? 'var(--accent)' : 'var(--on-surface-faint)' }}>
                                   <span>{relativeDate(task.updatedAt)}</span>
                                   {task.dashboardCount > 1 && (
-                                    <span className="rounded bg-slate-100 px-1 py-px text-[10px] font-medium text-slate-500">
+                                    <span className="rounded px-1 py-px text-[10px] font-medium" style={{ backgroundColor: 'var(--surface-2)', color: 'var(--on-surface-dim)' }}>
                                       {task.dashboardCount}v
                                     </span>
                                   )}
@@ -406,19 +471,13 @@ export function DashboardHistorySidebar({
                                 onClick={(e) => handleDelete(e, task.id)}
                                 onKeyDown={(e) => { if (e.key === 'Enter') handleDelete(e as unknown as React.MouseEvent, task.id); }}
                                 aria-label={`Delete ${task.title}`}
-                                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded text-slate-400 transition-opacity duration-100 hover:bg-red-50 hover:text-red-500 ${
-                                  isActive ? 'opacity-40 hover:opacity-100' : 'opacity-0 group-hover:opacity-100'
-                                } ${deleting === task.id ? 'animate-pulse !opacity-100' : ''}`}
+                                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded transition-opacity duration-100 hover:text-red-500 ${isActive ? 'opacity-40 hover:opacity-100' : 'opacity-0 group-hover:opacity-100'} ${deleting === task.id ? '!opacity-100 animate-pulse' : ''}`}
+                                style={{ color: 'var(--on-surface-faint)' }}
                               >
                                 {deleting === task.id ? (
-                                  <svg className="h-3 w-3 animate-spin" fill="none" viewBox="0 0 24 24">
-                                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                                  </svg>
+                                  <IconSpinner className="h-3 w-3 animate-spin" />
                                 ) : (
-                                  <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                                  </svg>
+                                  <IconX className="h-3 w-3" />
                                 )}
                               </span>
                             </button>
@@ -428,13 +487,10 @@ export function DashboardHistorySidebar({
                               <button
                                 type="button"
                                 onClick={(e) => { e.stopPropagation(); toggleArchived(task.id); }}
-                                className={`ml-5 mt-0.5 flex items-center gap-1 px-1 py-0.5 text-[11px] transition-colors hover:text-slate-600 ${
-                                  isExpanded ? 'text-blue-600' : 'text-slate-400'
-                                }`}
+                                className={`ml-5 mt-0.5 flex items-center gap-1 px-1 py-0.5 text-[11px] transition-colors ${isExpanded ? '' : 'hover:text-[var(--on-surface-dim)]'}`}
+                                style={{ color: isExpanded ? 'var(--accent)' : 'var(--on-surface-faint)' }}
                               >
-                                <svg className={`h-3 w-3 transition-transform duration-200 ${isExpanded ? 'rotate-90' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                                </svg>
+                                <IconChevron className={`h-3 w-3 transition-transform duration-200 ${isExpanded ? 'rotate-90' : ''}`} />
                                 {isExpanded ? 'Hide' : 'Show'} previous versions
                               </button>
                             )}
@@ -443,23 +499,26 @@ export function DashboardHistorySidebar({
                             {isExpanded && (
                               <div className="ml-5 mt-0.5 space-y-px">
                                 {loadingArchived === task.id ? (
-                                  <div className="flex items-center gap-1.5 px-2 py-1 text-[11px] text-slate-400">
-                                    <div className="h-3 w-3 animate-spin rounded-full border border-slate-200 border-t-blue-500" />
+                                  <div className="flex items-center gap-1.5 px-2 py-1 text-[11px]" style={{ color: 'var(--on-surface-faint)' }}>
+                                    <div className="h-3 w-3 animate-spin rounded-full border border-[var(--surface-3)]" style={{ borderTopColor: 'var(--accent)' }} />
                                     Loading...
                                   </div>
                                 ) : (archivedCache[task.id] ?? []).length === 0 ? (
-                                  <p className="px-2 py-1 text-[11px] text-slate-400">No previous versions</p>
+                                  <p className="px-2 py-1 text-[11px]" style={{ color: 'var(--on-surface-faint)' }}>No previous versions</p>
                                 ) : (
                                   (archivedCache[task.id] ?? []).map((artifact) => (
                                     <button
                                       key={artifact.id}
                                       type="button"
                                       onClick={() => onSelectArchived(task.id, artifact)}
-                                      className="flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-[11px] text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-700"
+                                      className="flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-[11px] transition-colors"
+                                      style={{ color: 'var(--on-surface-dim)' }}
+                                      onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--surface-2)'; }}
+                                      onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
                                     >
-                                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-slate-300" />
+                                      <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: 'var(--surface-4)' }} />
                                       <span className="truncate">{versionLabel(artifact.name)}</span>
-                                      <span className="ml-auto shrink-0 text-[10px] text-slate-400">
+                                      <span className="ml-auto shrink-0 text-[10px]" style={{ color: 'var(--on-surface-faint)' }}>
                                         {relativeDate(artifact.updatedAt)}
                                       </span>
                                     </button>
@@ -479,8 +538,8 @@ export function DashboardHistorySidebar({
 
           {/* Footer */}
           {tasks.length > 0 && (
-            <div className="shrink-0 border-t border-slate-100 px-3 py-2">
-              <p className="text-[10px] text-slate-400">
+            <div className="shrink-0 border-t px-3 py-2" style={{ borderColor: 'var(--border-subtle)' }}>
+              <p className="text-[10px]" style={{ color: 'var(--on-surface-faint)' }}>
                 {tasks.filter((t) => t.hasDashboard).length} of {tasks.length} dashboards ready
               </p>
             </div>

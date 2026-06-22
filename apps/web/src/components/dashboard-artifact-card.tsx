@@ -46,19 +46,20 @@ export function DashboardArtifactCard({
     <button
       type="button"
       onClick={() => onClick(artifact.id)}
-      className={`group flex w-full max-w-sm items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-all duration-150 ${
-        isSelected
-          ? 'border-blue-300 bg-blue-50 shadow-sm ring-1 ring-blue-200'
-          : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-sm'
-      }`}
+      className="group flex w-full max-w-sm items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-all duration-150"
+      style={{
+        borderColor: isSelected ? 'var(--accent)' : 'var(--border-subtle)',
+        backgroundColor: isSelected ? 'var(--accent-faint)' : 'var(--surface-0)',
+        boxShadow: isSelected ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+      }}
     >
       {/* Icon */}
       <div
-        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
-          isSelected
-            ? 'bg-blue-600 text-white'
-            : 'bg-slate-100 text-slate-500 group-hover:bg-slate-200'
-        }`}
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
+        style={{
+          backgroundColor: isSelected ? 'var(--accent)' : 'var(--surface-2)',
+          color: isSelected ? '#ffffff' : 'var(--on-surface-faint)',
+        }}
       >
         <svg className="h-4.5 w-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M4 19h16M7 16V9m5 7V5m5 11v-4" />
@@ -67,34 +68,26 @@ export function DashboardArtifactCard({
 
       {/* Text */}
       <div className="min-w-0 flex-1">
-        <p className={`truncate text-sm leading-snug ${
-          isSelected ? 'font-semibold text-blue-900' : 'font-medium text-slate-800'
-        }`}>
+        <p className={`truncate text-sm leading-snug ${isSelected ? 'font-semibold' : 'font-medium'}`} style={{ color: isSelected ? 'var(--accent)' : 'var(--on-surface)' }}>
           {title}
         </p>
         <div className="mt-0.5 flex items-center gap-1.5">
           {chartCount > 0 && (
-            <span className={`text-[11px] ${
-              isSelected ? 'text-blue-600' : 'text-slate-500'
-            }`}>
+            <span className="text-[11px]" style={{ color: isSelected ? 'var(--accent)' : 'var(--on-surface-faint)' }}>
               {chartCount} {chartCount === 1 ? 'chart' : 'charts'}
             </span>
           )}
           {!isLatest && (
-            <span className={`rounded px-1 py-px text-[10px] font-medium ${
-              isSelected ? 'bg-blue-100 text-blue-600' : 'bg-slate-100 text-slate-500'
-            }`}>
+            <span className="rounded px-1 py-px text-[10px] font-medium" style={{ backgroundColor: 'var(--surface-2)', color: isSelected ? 'var(--accent)' : 'var(--on-surface-dim)' }}>
               {versionLabel(artifact.name)}
             </span>
           )}
           {isLatest && (
-            <span className={`rounded px-1 py-px text-[10px] font-medium ${
-              isSelected ? 'bg-blue-100 text-blue-600' : 'bg-emerald-50 text-emerald-600'
-            }`}>
+            <span className="rounded px-1 py-px text-[10px] font-medium" style={{ backgroundColor: isSelected ? 'var(--accent-faint)' : '#dcfce7', color: isSelected ? 'var(--accent)' : '#16a34a' }}>
               latest
             </span>
           )}
-          <span className={`text-[11px] ${isSelected ? 'text-blue-400' : 'text-slate-400'}`}>
+          <span className="text-[11px]" style={{ color: isSelected ? 'var(--accent)' : 'var(--on-surface-faint)' }}>
             {relativeTime(artifact.createdAt)}
           </span>
         </div>
@@ -102,9 +95,8 @@ export function DashboardArtifactCard({
 
       {/* Chevron */}
       <svg
-        className={`h-4 w-4 shrink-0 transition-colors ${
-          isSelected ? 'text-blue-500' : 'text-slate-300 group-hover:text-slate-500'
-        }`}
+        className="h-4 w-4 shrink-0 transition-colors"
+        style={{ color: isSelected ? 'var(--accent)' : 'var(--surface-4)' }}
         fill="none"
         stroke="currentColor"
         viewBox="0 0 24 24"

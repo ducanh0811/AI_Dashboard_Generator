@@ -1,92 +1,37 @@
 {
-  "dashboardId": "cm5x-income-approval-001",
-  "title": "Income vs Approval Status Dashboard",
+  "dashboardId": "cm5xethnicity001",
+  "title": "Approval Rate by Ethnicity Dashboard",
   "createdAt": "2026-06-14T10:30:00Z",
   "layout": {
     "type": "grid",
-    "columns": 2
+    "columns": 1
   },
   "charts": [
     {
       "id": "chart-1",
-      "title": "Mean Income by Approval Status",
+      "title": "Approval Rate by Ethnicity",
       "spec": {
         "type": "bar",
         "data": {
-          "labels": ["Rejected", "Approved"],
-          "datasets": [{
-            "label": "Mean Income ($)",
-            "data": [198.61, 2038.86],
-            "backgroundColor": ["rgba(239, 68, 68, 0.7)", "rgba(16, 185, 129, 0.7)"],
-            "borderColor": ["rgba(239, 68, 68, 1)", "rgba(16, 185, 129, 1)"],
-            "borderWidth": 2
-          }]
-        },
-        "options": {
-          "responsive": true,
-          "maintainAspectRatio": false,
-          "plugins": {
-            "legend": {"display": false},
-            "tooltip": {"enabled": true}
-          },
-          "scales": {
-            "x": {"display": true, "title": {"display": true, "text": "Approval Status"}, "grid": {"display": true}},
-            "y": {"display": true, "beginAtZero": true, "title": {"display": true, "text": "Mean Income ($)"}, "grid": {"display": true}}
-          }
-        }
-      }
-    },
-    {
-      "id": "chart-2",
-      "title": "Approval Rate Overview",
-      "spec": {
-        "type": "doughnut",
-        "data": {
-          "labels": ["Rejected", "Approved"],
-          "datasets": [{
-            "label": "Count",
-            "data": [383, 307],
-            "backgroundColor": ["rgba(239, 68, 68, 0.7)", "rgba(16, 185, 129, 0.7)"],
-            "borderColor": ["rgba(239, 68, 68, 1)", "rgba(16, 185, 129, 1)"],
-            "borderWidth": 2
-          }]
-        },
-        "options": {
-          "responsive": true,
-          "maintainAspectRatio": false,
-          "cutout": "50%",
-          "plugins": {
-            "legend": {"display": true, "position": "bottom"},
-            "tooltip": {
-              "enabled": true,
-              "callbacks": {
-                "label": "function(context) { return context.label + ': ' + context.parsed + ' (' + Math.round(context.parsed / 690 * 100) + '%)'; }"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "id": "chart-3",
-      "title": "Income Statistics by Approval Status",
-      "spec": {
-        "type": "bar",
-        "data": {
-          "labels": ["Count", "Mean ($)", "Std Dev ($)", "Min ($)", "Max ($)"],
+          "labels": ["Asian", "Black", "Latino", "Other", "White"],
           "datasets": [
             {
-              "label": "Rejected",
-              "data": [383, 198.61, 671.61, 0, 5552],
-              "backgroundColor": "rgba(239, 68, 68, 0.6)",
-              "borderColor": "rgba(239, 68, 68, 1)",
-              "borderWidth": 2
-            },
-            {
-              "label": "Approved",
-              "data": [307, 2038.86, 7659.76, 0, 100000],
-              "backgroundColor": "rgba(16, 185, 129, 0.6)",
-              "borderColor": "rgba(16, 185, 129, 1)",
+              "label": "Approval Rate (%)",
+              "data": [42.37, 63.04, 14.04, 50.00, 42.40],
+              "backgroundColor": [
+                "rgba(59, 130, 246, 0.7)",
+                "rgba(16, 185, 129, 0.7)",
+                "rgba(245, 158, 11, 0.7)",
+                "rgba(139, 92, 246, 0.7)",
+                "rgba(236, 72, 153, 0.7)"
+              ],
+              "borderColor": [
+                "rgba(59, 130, 246, 1)",
+                "rgba(16, 185, 129, 1)",
+                "rgba(245, 158, 11, 1)",
+                "rgba(139, 92, 246, 1)",
+                "rgba(236, 72, 153, 1)"
+              ],
               "borderWidth": 2
             }
           ]
@@ -95,108 +40,51 @@
           "responsive": true,
           "maintainAspectRatio": false,
           "plugins": {
-            "legend": {"display": true, "position": "top"},
-            "tooltip": {"enabled": true}
+            "legend": {
+              "display": false
+            },
+            "tooltip": {
+              "enabled": true,
+              "callbacks": {
+                "label": "function(context) { return context.parsed.y.toFixed(2) + '%'; }"
+              }
+            }
           },
           "scales": {
-            "x": {"display": true, "title": {"display": true, "text": "Statistic"}, "grid": {"display": true}},
-            "y": {"display": true, "beginAtZero": true, "title": {"display": true, "text": "Value"}, "grid": {"display": true}}
-          }
-        }
-      }
-    },
-    {
-      "id": "chart-4",
-      "title": "Total Income Sum by Approval Status",
-      "spec": {
-        "type": "bar",
-        "data": {
-          "labels": ["Rejected", "Approved"],
-          "datasets": [{
-            "label": "Total Income ($)",
-            "data": [76066, 625930],
-            "backgroundColor": ["rgba(239, 68, 68, 0.7)", "rgba(16, 185, 129, 0.7)"],
-            "borderColor": ["rgba(239, 68, 68, 1)", "rgba(16, 185, 129, 1)"],
-            "borderWidth": 2
-          }]
-        },
-        "options": {
-          "responsive": true,
-          "maintainAspectRatio": false,
-          "plugins": {
-            "legend": {"display": false},
-            "tooltip": {"enabled": true}
-          },
-          "scales": {
-            "x": {"display": true, "title": {"display": true, "text": "Approval Status"}, "grid": {"display": true}},
-            "y": {"display": true, "beginAtZero": true, "title": {"display": true, "text": "Total Income ($)"}, "grid": {"display": true}}
-          }
-        }
-      }
-    },
-    {
-      "id": "chart-5",
-      "title": "Application Count Distribution",
-      "spec": {
-        "type": "bar",
-        "data": {
-          "labels": ["Rejected", "Approved"],
-          "datasets": [{
-            "label": "Number of Applications",
-            "data": [383, 307],
-            "backgroundColor": ["rgba(239, 68, 68, 0.7)", "rgba(16, 185, 129, 0.7)"],
-            "borderColor": ["rgba(239, 68, 68, 1)", "rgba(16, 185, 129, 1)"],
-            "borderWidth": 2
-          }]
-        },
-        "options": {
-          "responsive": true,
-          "maintainAspectRatio": false,
-          "plugins": {
-            "legend": {"display": false},
-            "tooltip": {"enabled": true}
-          },
-          "scales": {
-            "x": {"display": true, "title": {"display": true, "text": "Approval Status"}, "grid": {"display": true}},
-            "y": {"display": true, "beginAtZero": true, "title": {"display": true, "text": "Count"}, "grid": {"display": true}}
-          }
-        }
-      }
-    },
-    {
-      "id": "chart-6",
-      "title": "Income Variability Comparison",
-      "spec": {
-        "type": "bar",
-        "data": {
-          "labels": ["Rejected", "Approved"],
-          "datasets": [{
-            "label": "Standard Deviation ($)",
-            "data": [671.61, 7659.76],
-            "backgroundColor": ["rgba(245, 158, 11, 0.7)", "rgba(59, 130, 246, 0.7)"],
-            "borderColor": ["rgba(245, 158, 11, 1)", "rgba(59, 130, 246, 1)"],
-            "borderWidth": 2
-          }]
-        },
-        "options": {
-          "responsive": true,
-          "maintainAspectRatio": false,
-          "plugins": {
-            "legend": {"display": false},
-            "tooltip": {"enabled": true}
-          },
-          "scales": {
-            "x": {"display": true, "title": {"display": true, "text": "Approval Status"}, "grid": {"display": true}},
-            "y": {"display": true, "beginAtZero": true, "title": {"display": true, "text": "Standard Deviation ($)"}, "grid": {"display": true}}
+            "x": {
+              "display": true,
+              "title": {
+                "display": true,
+                "text": "Ethnicity"
+              },
+              "grid": {
+                "display": false
+              }
+            },
+            "y": {
+              "display": true,
+              "title": {
+                "display": true,
+                "text": "Approval Rate (%)"
+              },
+              "beginAtZero": true,
+              "max": 100,
+              "ticks": {
+                "callback": "function(value) { return value + '%'; }"
+              },
+              "grid": {
+                "display": true
+              }
+            }
           }
         }
       }
     }
   ],
   "metadata": {
-    "sourceFile": "C:/Users/Admin/AppData/Local/Temp/ds471-uploads/1782024139199-clean_dataset.csv",
+    "sourceFile": "C:/Users/Admin/AppData/Local/Temp/ds471-uploads/1782138084599-clean_dataset.csv",
     "rowCount": 690,
     "columnCount": 16,
-    "focusColumns": ["Income", "Approved"]
+    "description": "Comparison of mean approval rates across 5 ethnic groups"
   }
 }

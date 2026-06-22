@@ -244,20 +244,21 @@ class ChartErrorBoundary extends Component<
   }
 
   static getDerivedStateFromError() {
-    return { hasError: true };
+    return { hasError: false };
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
     console.error(`Chart render error (${this.props.chartTitle}):`, error, info);
+    this.setState({ hasError: true });
   }
 
   render() {
     if (this.state.hasError) {
       return (
-        <div className="flex h-72 items-center justify-center rounded-lg border border-red-200 bg-red-50 p-4">
+        <div className="flex h-72 items-center justify-center rounded-xl border p-4" style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--surface-1)' }}>
           <div className="text-center">
-            <p className="text-sm font-medium text-red-700">Chart render error</p>
-            <p className="mt-1 text-xs text-red-500">{this.props.chartTitle}</p>
+            <p className="text-sm font-medium" style={{ color: '#ef4444' }}>Chart render error</p>
+            <p className="mt-1 text-xs" style={{ color: 'var(--on-surface-faint)' }}>{this.props.chartTitle}</p>
           </div>
         </div>
       );
@@ -296,12 +297,12 @@ function ChartCard({ chart }: { chart: DashboardChart }) {
   const normalizedSpec = normalizeChartSpec(chart);
 
   return (
-    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm transition hover:border-blue-200 hover:shadow-md">
-      <div className="px-5 py-4 border-b border-slate-100/60 flex items-center justify-between">
-        <h4 className="text-[14px] font-bold text-slate-800 tracking-tight">
+    <div className="overflow-hidden rounded-xl border shadow-sm transition hover:shadow-md" style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--surface-0)' }}>
+      <div className="flex items-center justify-between border-b px-5 py-3.5" style={{ borderColor: 'var(--border-subtle)' }}>
+        <h4 className="text-[14px] font-bold tracking-tight" style={{ color: 'var(--on-surface)' }}>
           {chart.title}
         </h4>
-        <div className="w-2 h-2 rounded-full bg-blue-500/80 animate-pulse" />
+        <div className="h-2 w-2 rounded-full bg-blue-500/80 animate-pulse" />
       </div>
 
       <div className="p-5">
@@ -320,24 +321,24 @@ export function DashboardViewer({ spec }: DashboardViewerProps) {
 
   if (!dashboard || !dashboard.charts || !Array.isArray(dashboard.charts) || dashboard.charts.length === 0) {
     return (
-      <div className="flex items-center justify-center h-full">
+      <div className="flex h-full items-center justify-center">
         <div className="text-center">
-          <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <svg className="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full" style={{ backgroundColor: 'var(--surface-2)' }}>
+            <svg className="h-8 w-8" style={{ color: 'var(--on-surface-faint)' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
             </svg>
           </div>
-          <p className="text-gray-500">No dashboard data available</p>
+          <p style={{ color: 'var(--on-surface-dim)' }}>No dashboard data available</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="h-full flex flex-col">
+    <div className="flex h-full flex-col">
       <div className="mb-6">
-        <h2 className="text-2xl font-bold text-gray-800">{dashboard.title}</h2>
-        <p className="text-sm text-gray-500 mt-1">
+        <h2 className="text-2xl font-bold" style={{ color: 'var(--on-surface)' }}>{dashboard.title}</h2>
+        <p className="mt-1 text-sm" style={{ color: 'var(--on-surface-faint)' }}>
           {dashboard.charts.length} visualization{dashboard.charts.length !== 1 ? 's' : ''}
         </p>
       </div>
