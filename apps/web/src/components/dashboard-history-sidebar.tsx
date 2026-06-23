@@ -38,6 +38,8 @@ interface DashboardHistorySidebarProps {
   isOpen: boolean;
   /** Toggle sidebar expanded/collapsed */
   onToggle: () => void;
+  /** Bump to force re-fetch of task list (e.g. when title changes) */
+  refreshKey?: number;
 }
 
 /* ------------------------------------------------------------------ */
@@ -136,6 +138,7 @@ export function DashboardHistorySidebar({
   onNewDashboard,
   isOpen,
   onToggle,
+  refreshKey,
 }: DashboardHistorySidebarProps) {
   const { theme } = useTheme();
   const [tasks, setTasks] = useState<TaskSummary[]>([]);
@@ -162,7 +165,7 @@ export function DashboardHistorySidebar({
 
   useEffect(() => {
     fetchTasks();
-  }, [fetchTasks]);
+  }, [fetchTasks, refreshKey]);
 
   useEffect(() => {
     if (activeTaskId) fetchTasks();
@@ -257,7 +260,7 @@ export function DashboardHistorySidebar({
       }}
     >
       {/* ── Header ── */}
-      <div className="flex h-12 shrink-0 items-center border-b px-2" style={{ borderColor: 'var(--border-subtle)' }}>
+      <div className={`flex shrink-0 items-center border-b px-2 ${isOpen ? 'h-12' : 'h-10'}`} style={{ borderColor: 'var(--border-subtle)' }}>
         {/* Toggle button */}
         <button
           type="button"
@@ -269,37 +272,23 @@ export function DashboardHistorySidebar({
           <IconSidebarToggle className={`h-4 w-4 transition-transform duration-200 ${isOpen ? '' : 'rotate-180'}`} />
         </button>
 
-        {/* Title — only when expanded */}
+        {/* Title + New button — only when expanded */}
         {isOpen && (
-          <h3 className="ml-1 text-sm font-semibold" style={{ color: 'var(--on-surface)' }}>History</h3>
-        )}
-
-        {/* New button */}
-        {isOpen ? (
-          <button
-            type="button"
-            onClick={onNewDashboard}
-            className="ml-auto flex h-7 items-center gap-1 rounded-full px-3 text-xs font-medium text-white shadow-sm transition-colors active:scale-[0.97]"
-            style={{ backgroundColor: 'var(--accent)' }}
-            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--accent-hover)'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'var(--accent)'; }}
-            title="New dashboard"
-          >
-            <IconPlus className="h-3 w-3" />
-            New
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={onNewDashboard}
-            className="mt-2 flex h-8 w-8 items-center justify-center rounded-lg transition-colors"
-            style={{ color: 'var(--accent)' }}
-            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--accent-faint)'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
-            title="New dashboard"
-          >
-            <IconPlus className="h-4 w-4" />
-          </button>
+          <>
+            <h3 className="ml-1 text-sm font-semibold" style={{ color: 'var(--on-surface)' }}>History</h3>
+            <button
+              type="button"
+              onClick={onNewDashboard}
+              className="ml-auto flex h-7 items-center gap-1 rounded-full px-3 text-xs font-medium text-white shadow-sm transition-colors active:scale-[0.97]"
+              style={{ backgroundColor: 'var(--accent)' }}
+              onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--accent-hover)'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'var(--accent)'; }}
+              title="New dashboard"
+            >
+              <IconPlus className="h-3 w-3" />
+              New
+            </button>
+          </>
         )}
       </div>
 

@@ -245,7 +245,7 @@ export default function HomePage() {
   const [selectedModel, setSelectedModel] = useState<string>(MODEL_OPTIONS[0]!.id);
   const [showModelDropdown, setShowModelDropdown] = useState(false);
   const [showSidebar, setShowSidebar] = useState(true);
-  const [showHistory, setShowHistory] = useState(false);
+  const [showHistory, setShowHistory] = useState(true);
   const [hasEverHadDashboard, setHasEverHadDashboard] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
@@ -255,6 +255,7 @@ export default function HomePage() {
   const [taskId, setTaskId] = useState<string | null>(null);
   const [activityLog, setActivityLog] = useState<ActivityEntry[]>([]);
   const [showActivityLog, setShowActivityLog] = useState(false);
+  const [sidebarRefreshKey, setSidebarRefreshKey] = useState(0);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -500,6 +501,7 @@ export default function HomePage() {
 
             if (event.type === 'task_created') {
               setTaskId(event.taskId as string);
+              setSidebarRefreshKey((k) => k + 1);
               try { localStorage.setItem('ds471_lastTaskId', event.taskId as string); } catch {}
             } else if (event.type === 'main_text') {
               assistantText += event.delta as string;
@@ -600,6 +602,9 @@ export default function HomePage() {
                 });
                 streamArtifactIds.push(artifactId);
               }
+            } else if (event.type === 'task_meta') {
+              // LLM updated task title via set_memory — refresh sidebar
+              setSidebarRefreshKey((k) => k + 1);
             } else if (event.type === 'stream_error') {
               showToast(event.message as string, 'error');
             }
@@ -681,7 +686,7 @@ export default function HomePage() {
     setActivityLog([]);
     setTaskId(null);
     setHasEverHadDashboard(false);
-    setShowHistory(false);
+    setShowHistory(true);
     setShowSidebar(true);
     try { localStorage.removeItem('ds471_lastTaskId'); } catch {}
     showToast('Started a new workspace.', 'success');
@@ -731,6 +736,17 @@ export default function HomePage() {
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
       >
+        {/* Dashboard history sidebar */}
+        <DashboardHistorySidebar
+          activeTaskId={taskId}
+          onSelectTask={(id) => loadTask(id)}
+          onSelectArchived={handleSelectArchived}
+          onNewDashboard={handleReset}
+          isOpen={showHistory}
+          onToggle={() => setShowHistory((v) => !v)}
+          refreshKey={sidebarRefreshKey}
+        />
+
         <input
           ref={fileInputRef}
           type="file"
@@ -1292,7 +1308,18 @@ export default function HomePage() {
           </div>
         )}
 
-        <main className="flex h-screen w-full flex-col">
+        {/* Dashboard history sidebar */}
+        <DashboardHistorySidebar
+          activeTaskId={taskId}
+          onSelectTask={(id) => loadTask(id)}
+          onSelectArchived={handleSelectArchived}
+          onNewDashboard={handleReset}
+          isOpen={showHistory}
+          onToggle={() => setShowHistory((v) => !v)}
+          refreshKey={sidebarRefreshKey}
+        />
+
+        <main className="flex h-screen min-h-0 flex-1 flex-col">
           {chatPanel}
         </main>
       </div>
@@ -1357,6 +1384,7 @@ export default function HomePage() {
         onNewDashboard={handleReset}
         isOpen={showHistory}
         onToggle={() => setShowHistory((v) => !v)}
+        refreshKey={sidebarRefreshKey}
       />
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">

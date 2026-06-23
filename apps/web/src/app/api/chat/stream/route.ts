@@ -77,8 +77,10 @@ export async function POST(req: NextRequest) {
       });
       parentId = lastMsg?.id ?? null;
     } else {
+      // Derive a short title from the user's first message
+      const title = message.replace(/\s+/g, ' ').trim().slice(0, 80) || 'New conversation';
       const task = await prisma.task.create({
-        data: { userId, type: 'dashboard', title: 'New conversation' },
+        data: { userId, type: 'dashboard', title },
       });
       taskId = task.id;
     }
