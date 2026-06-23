@@ -77,6 +77,16 @@ export const writeFileTool: ToolHandler = {
             const old = ctx.artifactBuffer.get('dashboard-spec.json')!;
             ctx.artifactBuffer.set(archivedName, old);
           }
+
+          // Emit archive event so frontend learns about the old version in real time
+          ctx.emit?.({
+            type: 'file_artifact',
+            id: existing.id,
+            name: archivedName,
+            content: existing.content,
+            messageId: existing.messageId ?? null,
+            path: ctx.path ? join(ctx.path, archivedName) : archivedName,
+          });
         }
       }
 

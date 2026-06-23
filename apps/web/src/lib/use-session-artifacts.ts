@@ -72,7 +72,11 @@ export function useSessionArtifacts() {
   }, []);
 
   /** Add or update an artifact. If an artifact with the same name already exists,
-   *  update its content and parsed spec. Auto-select if it's the latest dashboard. */
+   *  update its content and parsed spec.
+   *  When replacing `dashboard-spec.json` with a different ID, auto-archive the
+   *  old one to `dashboard-spec.v{N}.json` so previous dashboards aren't lost.
+   *  If the backend already sent an archive event (same ID exists as a v{N} entry),
+   *  skip auto-archiving to avoid duplicates. */
   const upsertArtifact = useCallback(
     (entry: { id: string; name: string; content: string; messageId?: string | null }) => {
       const parsed = parseSpec(entry.content);
@@ -86,7 +90,33 @@ export function useSessionArtifacts() {
       };
 
       setArtifacts((prev) => {
-        // If an artifact with this name already exists, replace it
+        // When inserting dashboard-spec.json and one already exists with a
+        // different ID, archive the old one so it remains accessible.
+        if (entry.name === 'dashboard-spec.json') {
+          const existingIdx = prev.findIndex((a) => a.name === 'dashboard-spec.json');
+          if (existingIdx !== -1 && prev[existingIdx]!.id !== entry.id) {
+            const existing = prev[existingIdx]!;
+            // Check if backend already archived this artifact (received via SSE)
+            const isAlreadyArchived = prev.some(
+              (a) => a.name.startsWith('dashboard-spec.v') && a.id === existing.id,
+            );
+            if (!isAlreadyArchived) {
+              // Auto-archive locally: rename existing to next version number
+              const maxVersion = prev.reduce((max, a) => {
+                const match = a.name.match(/^dashboard-spec\.v(\d+)\.json$/);
+                return match ? Math.max(max, parseInt(match[1], 10)) : max;
+              }, 0);
+              const archivedName = `dashboard-spec.v${maxVersion + 1}.json`;
+              const next = [...prev];
+              next[existingIdx] = { ...existing, name: archivedName };
+              next.push(artifact);
+              return next;
+            }
+            // Backend already archived — just replace the latest entry
+          }
+        }
+
+        // Default: upsert by name
         const idx = prev.findIndex((a) => a.name === entry.name);
         if (idx !== -1) {
           const next = [...prev];
