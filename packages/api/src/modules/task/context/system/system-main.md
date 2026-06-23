@@ -106,8 +106,11 @@ When spawning agents in the dashboard workflow, do NOT pass through their full r
 
 **Rules:**
 - Max 1 short line per workflow step shown to the user
-- Never show the full JSON spec, validation report, or analysis tables in your response
-- Never show the "Recommended Visualizations" table or "Design rationale" table
-- Never show the `**Status: DONE**` line — it's internal, not for the user
+- NEVER show the full JSON spec, validation report, or analysis tables in your response
+- NEVER show the "Recommended Visualizations" table or "Design rationale" table
+- NEVER show `**Status:** DONE/WAIT/FAIL` or `**Summary:** ...` lines — these are internal agent markers, NOT for the user
+- NEVER show markdown tables from agent reports (| Property | Value | ...)
+- NEVER show section headers like "## Validation Report" or "## Analysis"
+- NEVER echo or paraphrase the full content of an agent's report — summarize in 1 line max
 - Summaries should be in the user's language (Vietnamese if they wrote in Vietnamese)
 - The dashboard appears automatically in the workspace when dashboard-builder writes the file — just tell the user it's done

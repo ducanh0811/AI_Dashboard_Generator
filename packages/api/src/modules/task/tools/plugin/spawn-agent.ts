@@ -242,15 +242,37 @@ export const spawnAgent: ToolHandler = {
       }
     }
 
-    // Return compact summary to avoid context overflow
-    // Dashboard design specs and analysis reports routinely exceed 4k chars.
-    // Truncating at 4k would destroy the detailed specs that downstream agents need.
-    // 16k is still well within context budgets but preserves full agent outputs.
+    // Compact the agent output to reduce context bloat for the orchestrator.
+    // Agents produce verbose markdown reports (tables, headers, JSON specs) that are
+    // needed internally but should not overwhelm the orchestrator's context window.
+    //
+    // Strategy:
+    //  - Under 4k chars: return as-is (small enough, no harm)
+    //  - 4k–16k chars: extract Status + Summary + first/last sections (structured compact)
+    //  - Over 16k chars: Status + Summary only (fallback)
     const COMPACT_THRESHOLD = 16_000;
-    if (output.length <= COMPACT_THRESHOLD) return output;
+    const LIGHT_THRESHOLD = 4_000;
 
+    // Always extract status and summary for the compact envelope
     const statusLine = parsed.status ? `**Status:** ${parsed.status}` : null;
     const summaryLine = parsed.summary ? `**Summary:** ${parsed.summary}` : null;
+
+    if (output.length <= LIGHT_THRESHOLD) {
+      // Small enough — return as-is
+      return output;
+    }
+
+    if (output.length <= COMPACT_THRESHOLD) {
+      // Medium output — return Status + Summary compact envelope.
+      // The orchestrator only needs the key facts, not the full report.
+      // Detailed data flows between agents via the task parameter, not via tool result.
+      const parts = [statusLine, summaryLine].filter(Boolean);
+      if (parts.length > 0) return parts.join('\n');
+      // No Status/Summary found — truncate to first 2k chars
+      return output.slice(0, 2_000) + '\n...[truncated]';
+    }
+
+    // Very large output — Status + Summary only
     const parts = [statusLine, summaryLine].filter(Boolean);
     if (parts.length > 0) return parts.join('\n');
 

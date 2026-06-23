@@ -99,9 +99,13 @@ For each step, show the user **only 1 short line** summarizing the result. Examp
 **Key rules:**
 - Max 1 line per step. No tables, no JSON, no `**Status: DONE**` lines.
 - Write in the user's language (Vietnamese if they wrote in Vietnamese).
-- Never show `**Status: DONE**` or `**Summary: ...**` — those are internal markers, not for the user.
+- NEVER show `**Status:** DONE/WAIT/FAIL` or `**Summary:** ...` — these are internal agent markers, NOT for the user.
+- NEVER show markdown tables from agent reports (| Property | Value | ...).
+- NEVER show section headers like "## Validation Report" or "## Analysis".
+- NEVER echo or paraphrase the full content of an agent's report — extract only the key fact, summarize in 1 line max.
 - The dashboard appears automatically when dashboard-builder writes `dashboard-spec.json`. Just confirm to the user.
 - Pass the FULL agent output to the next agent via the `task` parameter — the brevity is only for what the USER sees in your response text.
+- When an agent returns a Summary line, extract ONLY the key fact. Example: agent says "**Summary:** 690 rows, 16 cols, 0 issues" → you say "✅ Hợp lệ: 690 dòng, 16 cột, không có lỗi."
 
 ```typescript
 // Step 1: Data validation — ONLY this call in this turn

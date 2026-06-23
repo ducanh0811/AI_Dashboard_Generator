@@ -505,8 +505,11 @@ export default function HomePage() {
               assistantText += event.delta as string;
               setStreamingText(assistantText);
             } else if (event.type === 'agent_text') {
-              assistantText += event.delta as string;
-              setStreamingText(assistantText);
+              // Agent text is internal — shown in activity log, not in main chat.
+              // This prevents verbose agent reports (validation tables, analysis
+              // sections, Status/Summary lines, raw JSON) from cluttering the
+              // user-facing display. The orchestrator's main_text provides the
+              // concise summary the user sees.
             } else if (event.type === 'main_tool' || event.type === 'agent_tool') {
               const e = event as Record<string, unknown>;
               const toolName = (e.toolName ?? e.displayName ?? 'unknown') as string;
@@ -620,11 +623,22 @@ export default function HomePage() {
             }
           }
 
-          // Strip dashboard-spec / JSON code blocks from displayed text.
+          // Strip internal agent artifacts from displayed text.
           const displayText = assistantText
+            // Dashboard-spec / JSON / HTML code blocks (existing)
             .replace(/```dashboard-spec\s*\n[\s\S]*?\n```/g, '')
             .replace(/```json\s*\n\{[\s\S]*?"dashboardId"[\s\S]*?\n```/g, '')
-            .replace(/```html[\s\S]*?```/g, '[Dashboard code rendered in workspace]');
+            .replace(/```html[\s\S]*?```/g, '[Dashboard code rendered in workspace]')
+            // Agent Status/Summary lines — internal markers, not for user
+            .replace(/\*\*Status:\*\*\s*(DONE|WAIT|FAIL)\s*/gi, '')
+            .replace(/\*\*Summary:\*\*\s*[^\n]*/g, '')
+            // Markdown tables (agent report format: | Property | Value | ...)
+            .replace(/(?:^|\n)(?:\|[^\n]+\|\n)+(?:\|[-| :]+\|\n)(?:\|[^\n]+\|\n?)+/g, '')
+            // Validation Report / Analysis section headers
+            .replace(/^##\s*(Validation Report|Analysis)\s*$/gm, '')
+            // Clean up excessive blank lines left by removals
+            .replace(/\n{3,}/g, '\n\n')
+            .trim();
           setMessages((current) => [...current, {
             role: 'assistant',
             content: displayText,
