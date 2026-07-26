@@ -266,45 +266,51 @@ Identify:
 
 ### 4. Build Report
 
-## Analysis Summary
+**IMPORTANT: Keep the report CONCISE.** The orchestrator will pass your full output to the next agent, but the user should only see a 1-line summary from your `**Summary:**` line. Focus on actionable findings, not exhaustive detail.
 
-### Key Findings
+```markdown
+## Analysis
 
-Each finding must include:
+**Top findings (max 3):**
+1. {1-sentence insight with key stat}
+2. {1-sentence insight with key stat}
+3. {1-sentence insight with key stat}
 
-* Insight
-* Supporting statistic
-* Supporting statistic
+**Recommended charts:**
+| # | Type | Columns | Insight |
+|---|------|---------|---------|
+| 1 | {type} | {cols} | {what it shows} |
+| 2 | {type} | {cols} | {what it shows} |
+| 3 | {type} | {cols} | {what it shows} |
 
-### Recommended Visualizations
+**Data profile:** {rows} rows, key distributions in 1 line
+```
 
-For each visualization specify:
+Then end with your status line:
 
-* Chart type
-* Exact columns
-* Business purpose
-* Reason for recommendation
-
-### Data Characteristics
-
-Include:
-
-* Date range
-* Category distribution
-* Key metrics
-* Notable patterns
+```
+**Status:** DONE
+**Summary:** {1 sentence: top insight + chart count}
+```
 
 ## Chart Selection Rules
 
-| Data Structure          | Chart                    |
-| ----------------------- | ------------------------ |
-| Time Series             | Line                     |
-| Category Comparison     | Bar                      |
-| Part-to-Whole           | Pie / Doughnut           |
-| Metric Relationship     | Scatter                  |
-| Distribution            | Histogram / Box Plot     |
-| Correlation Matrix      | Heatmap                  |
-| Multi-Series Comparison | Grouped Bar / Multi-Line |
+| Data Structure | Use This Chart |
+|----------------|----------------|
+| Time series (date + metric) | line |
+| OHLC time series (open/high/low/close) | candlestick or ohlc |
+| Category comparison (cat + metric) | bar |
+| Part-to-whole (≤7 categories) | pie or doughnut |
+| Part-to-whole (>7 categories) | treemap |
+| Relationship (metric + metric) | scatter |
+| 3-metric relationship | bubble |
+| 2D density / correlation grid | matrix (heatmap) |
+| Flow between two categorical stages | sankey |
+| Conversion pipeline | funnel |
+| Distribution (single metric) | histogram (use bar with binned labels) |
+| Multi-variate (≤5 variables) | radar |
+| Magnitude per category | polarArea |
+| Multi-series comparison | grouped bar or multi-line |
 
 ## Errors
 

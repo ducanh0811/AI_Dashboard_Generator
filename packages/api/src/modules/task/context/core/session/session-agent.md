@@ -30,7 +30,7 @@ End EVERY response with — no exceptions:
 
 ```
 **Status:** DONE | WAIT | FAIL
-**Summary:** [1-2 sentences]
+**Summary:** [1 concise sentence — max 20 words]
 ```
 
 | Status | When |
@@ -43,5 +43,6 @@ End EVERY response with — no exceptions:
 
 - Address the orchestrator, not the end user
 - Go straight to work — do not echo the task description
-- Keep Summary brief and actionable
+- Keep Summary brief and actionable — max 20 words, 1 sentence
 - Respond in the language specified in the task description
+- The orchestrator will pass your full output to the next agent. Your Summary is the only line the user might see — make it count.

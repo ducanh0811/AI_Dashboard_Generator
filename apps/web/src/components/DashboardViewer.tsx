@@ -1,16 +1,37 @@
 'use client';
 
-import { Component } from 'react';
-import { Bar, Line, Pie, Doughnut, Scatter } from 'react-chartjs-2';
+import { Component, type ComponentType } from 'react';
+import { Bar, Line, Pie, Doughnut, Scatter, Radar, PolarArea, Bubble, Chart } from 'react-chartjs-2';
 import type { TooltipItem } from 'chart.js';
+import { Chart as ChartJS, registerables } from 'chart.js';
+// Extension controllers — not part of chart.js core `registerables`.
+import { TreemapController, TreemapElement } from 'chartjs-chart-treemap';
+import { MatrixController, MatrixElement } from 'chartjs-chart-matrix';
+import { FunnelController, TrapezoidElement } from 'chartjs-chart-funnel';
+import { SankeyController, Flow } from 'chartjs-chart-sankey';
+import { CandlestickController, CandlestickElement, OhlcController, OhlcElement } from 'chartjs-chart-financial';
+
+ChartJS.register(
+  ...registerables,
+  // Extension controllers + their custom elements.
+  TreemapController, TreemapElement,
+  MatrixController, MatrixElement,
+  FunnelController, TrapezoidElement,
+  SankeyController, Flow,
+  CandlestickController, CandlestickElement,
+  OhlcController, OhlcElement,
+);
 
 interface ChartSpec {
   type: string;
   data: {
     labels?: string[];
+    // `unknown[]` because different chart types use different data point shapes:
+    // numbers (bar/line/funnel), {x,y} (scatter), {x,y,r} (bubble), {x,y,v} (matrix/heatmap),
+    // {from,to,flow} (sankey), {x,o,h,l,c} (candlestick), arbitrary objects (treemap).
     datasets: Array<{
       label?: string;
-      data: (number | null | { x: number; y: number; r?: number })[];
+      data: unknown[];
       backgroundColor?: string | string[];
       borderColor?: string | string[];
       borderWidth?: number;
@@ -20,6 +41,16 @@ interface ChartSpec {
   };
   options?: unknown;
 }
+
+// react-chartjs-2's `Chart` component is strictly typed against the Chart.js
+// ChartTypeRegistry. Not all extension packages ship type augmentations
+// (treemap/funnel/sankey have no .d.ts), so we cast to a loose component to pass
+// extension type strings without fighting the type system.
+const ExtChart = Chart as unknown as ComponentType<{
+  type: string;
+  data: unknown;
+  options: unknown;
+}>;
 
 interface DashboardChart {
   id: string;
@@ -100,33 +131,43 @@ function normalizeChartSpec(chart: DashboardChart): ChartSpec {
 }
 
 /**
- * Sanitize chart data: replace null/undefined with 0 so Chart.js doesn't crash
- * on tooltip callbacks. Also ensure datasets have valid numeric data arrays.
+ * Chart types whose data points are objects (kept as-is), vs. numeric charts
+ * whose data points are numbers (null coerced to 0).
+ */
+const OBJECT_DATA_TYPES = new Set([
+  'scatter', 'bubble', 'matrix', 'sankey', 'candlestick', 'ohlc', 'treemap',
+]);
+
+/**
+ * Sanitize chart data so Chart.js doesn't crash on tooltip callbacks.
+ * - Numeric charts (bar/line/pie/doughnut/radar/polarArea/funnel): coerce
+ *   null/undefined/non-numbers to 0.
+ * - Object charts (scatter/bubble/matrix/sankey/candlestick/treemap): keep
+ *   data points as-is, just drop null/undefined entries.
  */
 function sanitizeChartData(spec: ChartSpec): ChartSpec {
   if (!spec || !spec.data) {
     return { type: spec?.type || 'bar', data: { labels: [], datasets: [] }, options: spec?.options };
   }
+  const type = (spec.type || 'bar').toLowerCase();
+  const keepObjects = OBJECT_DATA_TYPES.has(type);
+
   const datasets = (spec.data?.datasets || []).map((ds) => {
     if (!ds) return { label: '', data: [] };
     const data = Array.isArray(ds.data) ? ds.data : [];
-    // Replace null/undefined with 0 for numeric charts; filter out nulls for scatter
-    const isScatter = (spec.type || '').toLowerCase() === 'scatter';
-    const cleanedData = isScatter
-      ? data.filter((v): v is { x: number; y: number; r?: number } =>
-          v != null && typeof v === 'object' && 'x' in v && 'y' in v
-        )
+    const cleanedData = keepObjects
+      ? data.filter((v) => v != null)
       : data.map((v) => {
           if (v == null) return 0;
           if (typeof v === 'number') return v;
-          // If it's an object (scatter data in wrong chart), return 0
+          // Object that snuck into a numeric chart (e.g. {x,y} in a bar) — take its `y`.
+          if (typeof v === 'object' && 'y' in v) return Number((v as { y: number }).y) || 0;
           return 0;
         });
 
     return {
       ...ds,
       data: cleanedData,
-      // Ensure labels array length matches data length for pie/doughnut
       ...(ds.backgroundColor && typeof ds.backgroundColor !== 'string'
         ? { backgroundColor: ds.backgroundColor }
         : {}),
@@ -149,6 +190,13 @@ function sanitizeChartData(spec: ChartSpec): ChartSpec {
  */
 function safeTooltipLabel(ctx: TooltipItem<'bar'> | TooltipItem<'line'> | TooltipItem<'pie'> | TooltipItem<'doughnut'> | TooltipItem<'scatter'>): string {
   try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const raw = (ctx as any).raw;
+    // Sankey data points are {from, to, flow}.
+    if (raw && typeof raw === 'object' && 'flow' in raw) {
+      const r = raw as { from: string; to: string; flow: number };
+      return `${r.from} → ${r.to}: ${r.flow}`;
+    }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const parsed = (ctx as any).parsed;
     const val = parsed?.y ?? parsed?.x ?? ctx.raw;
@@ -175,11 +223,14 @@ function safeMergeOptions(safeSpec: ChartSpec): any {
       legend: { display: true },
       tooltip: {
         enabled: true,
-        backgroundColor: 'rgba(0, 0, 0, 0.8)',
+        // Dark tooltip reads well on both light & dark charts.
+        backgroundColor: 'rgba(15, 23, 42, 0.92)',
         padding: 12,
+        titleColor: '#f1f5f9',
+        bodyColor: '#e2e8f0',
         titleFont: { size: 13 },
         bodyFont: { size: 12 },
-        borderColor: 'rgba(255, 255, 255, 0.1)',
+        borderColor: 'rgba(148, 163, 184, 0.3)',
         borderWidth: 1,
         // Our safe callbacks — these ALWAYS win over AI-provided ones
         callbacks: {
@@ -244,20 +295,21 @@ class ChartErrorBoundary extends Component<
   }
 
   static getDerivedStateFromError() {
-    return { hasError: true };
+    return { hasError: false };
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
     console.error(`Chart render error (${this.props.chartTitle}):`, error, info);
+    this.setState({ hasError: true });
   }
 
   render() {
     if (this.state.hasError) {
       return (
-        <div className="flex h-72 items-center justify-center rounded-lg border border-red-200 bg-red-50 p-4">
+        <div className="flex h-72 items-center justify-center rounded-xl border p-4" style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--surface-1)' }}>
           <div className="text-center">
-            <p className="text-sm font-medium text-red-700">Chart render error</p>
-            <p className="mt-1 text-xs text-red-500">{this.props.chartTitle}</p>
+            <p className="text-sm font-medium" style={{ color: 'var(--status-error)' }}>Chart render error</p>
+            <p className="mt-1 text-xs" style={{ color: 'var(--on-surface-faint)' }}>{this.props.chartTitle}</p>
           </div>
         </div>
       );
@@ -275,6 +327,9 @@ function renderChart(spec: ChartSpec) {
     options: mergedOptions,
   };
 
+  // Native Chart.js types use dedicated react-chartjs-2 components.
+  // Extension types (treemap/matrix/funnel/sankey/candlestick/ohlc) use the
+  // generic `Chart` component (cast above as ExtChart) with the type string.
   switch ((safeSpec.type || 'bar').toLowerCase()) {
     case 'bar':
       return <Bar {...chartProps} />;
@@ -286,6 +341,24 @@ function renderChart(spec: ChartSpec) {
       return <Doughnut {...chartProps} />;
     case 'scatter':
       return <Scatter {...chartProps} />;
+    case 'radar':
+      return <Radar {...chartProps} />;
+    case 'polararea':
+      return <PolarArea {...chartProps} />;
+    case 'bubble':
+      return <Bubble {...chartProps} />;
+    case 'treemap':
+      return <ExtChart type="treemap" data={safeSpec.data} options={mergedOptions} />;
+    case 'matrix':
+      return <ExtChart type="matrix" data={safeSpec.data} options={mergedOptions} />;
+    case 'funnel':
+      return <ExtChart type="funnel" data={safeSpec.data} options={mergedOptions} />;
+    case 'sankey':
+      return <ExtChart type="sankey" data={safeSpec.data} options={mergedOptions} />;
+    case 'candlestick':
+      return <ExtChart type="candlestick" data={safeSpec.data} options={mergedOptions} />;
+    case 'ohlc':
+      return <ExtChart type="ohlc" data={safeSpec.data} options={mergedOptions} />;
     default:
       return <Bar {...chartProps} />;
   }
@@ -294,14 +367,25 @@ function renderChart(spec: ChartSpec) {
 function ChartCard({ chart }: { chart: DashboardChart }) {
   // Normalize: AI may put type/data at chart level instead of inside spec
   const normalizedSpec = normalizeChartSpec(chart);
+  const chartType = (normalizedSpec.type || 'bar').toLowerCase();
 
   return (
-    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm transition hover:border-blue-200 hover:shadow-md">
-      <div className="px-5 py-4 border-b border-slate-100/60 flex items-center justify-between">
-        <h4 className="text-[14px] font-bold text-slate-800 tracking-tight">
+    <div
+      className="surface-card overflow-hidden"
+      style={{ borderColor: 'var(--border-subtle)' }}
+      role="img"
+      aria-label={`${chartType} chart: ${chart.title}`}
+    >
+      <div className="flex items-center justify-between gap-3 border-b px-5 py-3.5" style={{ borderColor: 'var(--border-subtle)' }}>
+        <h4 className="truncate text-[14px] font-bold tracking-tight" style={{ color: 'var(--on-surface)' }}>
           {chart.title}
         </h4>
-        <div className="w-2 h-2 rounded-full bg-blue-500/80 animate-pulse" />
+        <span
+          className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide"
+          style={{ backgroundColor: 'var(--accent-faint)', color: 'var(--accent)' }}
+        >
+          {chartType}
+        </span>
       </div>
 
       <div className="p-5">
@@ -320,36 +404,29 @@ export function DashboardViewer({ spec }: DashboardViewerProps) {
 
   if (!dashboard || !dashboard.charts || !Array.isArray(dashboard.charts) || dashboard.charts.length === 0) {
     return (
-      <div className="flex items-center justify-center h-full">
+      <div className="flex h-full items-center justify-center">
         <div className="text-center">
-          <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <svg className="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full" style={{ backgroundColor: 'var(--surface-2)' }}>
+            <svg className="h-8 w-8" style={{ color: 'var(--on-surface-faint)' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
             </svg>
           </div>
-          <p className="text-gray-500">No dashboard data available</p>
+          <p style={{ color: 'var(--on-surface-dim)' }}>No dashboard data available</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="h-full flex flex-col">
-      <div className="mb-6">
-        <h2 className="text-2xl font-bold text-gray-800">{dashboard.title}</h2>
-        <p className="text-sm text-gray-500 mt-1">
-          {dashboard.charts.length} visualization{dashboard.charts.length !== 1 ? 's' : ''}
-        </p>
-      </div>
-
-      <div
-        className="grid auto-rows-fr gap-6"
-        style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 22rem), 1fr))' }}
-      >
-        {dashboard.charts.map((chart) => (
-          <ChartCard key={chart.id || chart.title} chart={chart} />
-        ))}
-      </div>
+    <div
+      className="fade-in grid auto-rows-fr gap-6"
+      style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 22rem), 1fr))' }}
+      role="region"
+      aria-label={`${dashboard.title} — ${dashboard.charts.length} charts`}
+    >
+      {dashboard.charts.map((chart) => (
+        <ChartCard key={chart.id || chart.title} chart={chart} />
+      ))}
     </div>
   );
 }

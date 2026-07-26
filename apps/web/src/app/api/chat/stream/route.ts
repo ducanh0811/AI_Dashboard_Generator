@@ -77,8 +77,10 @@ export async function POST(req: NextRequest) {
       });
       parentId = lastMsg?.id ?? null;
     } else {
+      // Derive a short title from the user's first message
+      const title = message.replace(/\s+/g, ' ').trim().slice(0, 80) || 'New conversation';
       const task = await prisma.task.create({
-        data: { userId, type: 'dashboard', title: 'New conversation' },
+        data: { userId, type: 'dashboard', title },
       });
       taskId = task.id;
     }
@@ -96,7 +98,10 @@ export async function POST(req: NextRequest) {
       if (fileContext) {
         parts.push(`[Data preview — first ~4000 chars of file content]:\n${fileContext}`);
       }
-      fullMessage = parts.join('\n\n') + '\n\n' + message;
+      // A sentinel terminates the injected data context so the GET /api/tasks/:id
+      // endpoint can reliably strip it when replaying history (the file preview
+      // contains arbitrary newlines, so a plain \n\n split would be ambiguous).
+      fullMessage = `${parts.join('\n\n')}\n\n[END DATA CONTEXT]\n\n${message}`;
     }
 
     const userMsg = await prisma.message.create({

@@ -103,16 +103,51 @@ pandas_analyze({
 Extract:
 - `datasets[0].data` → array of `{x, y}` objects (bubble: `{x, y, r}`)
 
-**Correlation Heatmap:**
+**Matrix (heatmap) charts:**
 ```
 pandas_analyze({
   filePath,
-  operation: "correlation"
+  operation: "correlation" | "groupby" with two grouping columns
 })
 ```
 
 Extract:
-- 2D matrix of correlation coefficients
+- Flatten the 2D matrix to `[{x: colIndex, y: rowIndex, v: value}, ...]` (one entry per cell).
+- For correlation heatmaps, x/y are column indices and `v` is the coefficient (-1..1). Map `v` to a `backgroundColor` per cell (red for negative, blue for positive, intensity by magnitude).
+
+**Treemap charts:**
+Same groupby extraction as bar (one value per category), but output as object data:
+- `datasets[0].data` → `[{x: category, y: value}, ...]` with dataset options `key: "y"`, `groups: ["x"]`.
+- Prefer treemap over pie when there are more than 7 categories (pie becomes unreadable).
+
+**Funnel charts:**
+Extract a count per sequential stage via `groupby` + `count`:
+- `labels` → stage names (in pipeline order)
+- `datasets[0].data` → numeric array of counts (descending is conventional but not required — the chart narrows automatically).
+
+**Sankey charts:**
+Extract flows between two categorical columns:
+```
+pandas_analyze({
+  filePath,
+  operation: "groupby",
+  groupBy: [sourceColumn, targetColumn],
+  aggregate: "count"
+})
+```
+- `datasets[0].data` → `[{from: sourceValue, to: targetValue, flow: count}, ...]`.
+
+**Candlestick/OHLC charts:**
+For OHLC time series, aggregate by a date/time bucket:
+```
+pandas_analyze({
+  filePath,
+  operation: "groupby",
+  groupBy: timeBucketColumn,
+  aggregate: "ohlc"  // or compute open/first, high/max, low/min, close/last
+})
+```
+- `datasets[0].data` → `[{x: bucket, o, h, l, c}, ...]`. Only use these chart types when the data has price/quote-like columns (open/high/low/close).
 
 ### 3. Build Chart.js Specs
 
@@ -120,7 +155,7 @@ Each chart spec follows this structure:
 
 ```json
 {
-  "type": "bar|line|pie|doughnut|radar|polarArea|scatter|bubble",
+  "type": "bar|line|pie|doughnut|radar|polarArea|scatter|bubble|treemap|matrix|funnel|sankey|candlestick|ohlc",
   "data": {
     "labels": ["Label1", "Label2", "Label3"],
     "datasets": [
@@ -185,6 +220,12 @@ Each chart spec follows this structure:
 | bubble | `data` is `[{x, y, r}, ...]`, `pointRadius` from `r` |
 | radar | Remove `scales`, add `elements.line.tension: 0.3` |
 | polarArea | Remove `scales`, add `startAngle: -90` |
+| treemap | `data` is `[{x: label, y: value}, ...]`, dataset needs `key: "y"`, `groups: ["x"]`. No `scales`, no `labels`. Size encodes value. Good for hierarchical/part-to-whole with many categories (replace pie when >7). |
+| matrix (heatmap) | `data` is `[{x, y, v}, ...]` where x/y are bin indices or values and `v` is intensity. Dataset needs `width: 1, height: 1, depth: 1` and a `backgroundColor` array (one color per cell, encode magnitude). Set scales `x`/`y` as `type: "linear"` (or category). No `labels` array. Good for 2D density / correlation. |
+| funnel | `data` is a numeric array (descending stages), `labels` = stage names. Chart auto-sorts & narrows. No `scales`. Good for conversion pipelines (e.g. Applied → Screened → Approved). |
+| sankey | `data` is `[{from, to, flow}, ...]` (strings for from/to, number for flow). Dataset needs `colorFrom`, `colorTo`, `colorMode: "gradient"`, `size: "max"`. No `scales`, no `labels`. Good for flow between categories (source → outcome). |
+| candlestick | `data` is `[{x: timestamp_or_index, o, h, l, c}, ...]` (open/high/low/close). Dataset needs `borderColors` & `backgroundColors` objects with `up`/`down`/`unchanged` keys. Set scales `x.type: "timeseries"` (or category). Good for financial OHLC time series. |
+| ohlc | Same data format as candlestick (`{x, o, h, l, c}`), rendered as OHLC bars instead of candles. |
 
 ### 4. Color Assignment
 

@@ -2,7 +2,218 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ── Light theme (default) ── */
+:root {
+  --surface-0: #ffffff;
+  --surface-1: #f8fafc;       /* slate-50 */
+  --surface-2: #f1f5f9;       /* slate-100 */
+  --surface-3: #e2e8f0;       /* slate-200 */
+  --surface-4: #cbd5e1;       /* slate-300 */
+  --on-surface: #0f172a;      /* slate-900 */
+  --on-surface-dim: #475569;  /* slate-600 */
+  --on-surface-faint: #94a3b8;/* slate-400 */
+  --accent: #2563eb;          /* blue-600 */
+  --accent-hover: #1d4ed8;    /* blue-700 */
+  --accent-faint: #dbeafe;    /* blue-100 */
+  --user-bubble-bg: #1e293b;  /* slate-800 */
+  --user-bubble-text: #ffffff;
+  --border-subtle: #e2e8f0;  /* slate-200 */
+  --sidebar-bg: #f8fafc;
+  --sidebar-border: #e2e8f0;
+  --input-bg: #ffffff;
+  --input-ring: #cbd5e1;
+  --input-focus-ring: #93c5fd;
+  --scrollbar-thumb: #cbd5e1;
+  --scrollbar-track: transparent;
+  --toast-error: #ef4444;
+  --toast-success: #16a34a;
+  --toast-info: #64748b;
+  --success-fg: #16a34a;
+  --success-border: #86efac;
+  --success-bg: #dcfce7;
+  --status-ok: #22c55e;
+  --status-error: #ef4444;
+}
+
+/* ── Dark theme ── */
+.dark {
+  --surface-0: #1e293b;       /* slate-800 — cards / elevated surfaces */
+  --surface-1: #0f172a;       /* slate-900 — page background */
+  --surface-2: #334155;       /* slate-700 */
+  --surface-3: #475569;       /* slate-600 */
+  --surface-4: #64748b;       /* slate-500 */
+  --on-surface: #f1f5f9;      /* slate-100 */
+  --on-surface-dim: #94a3b8;  /* slate-400 */
+  --on-surface-faint: #64748b;/* slate-500 */
+  --accent: #3b82f6;          /* blue-500 */
+  --accent-hover: #60a5fa;    /* blue-400 */
+  --accent-faint: #1e3a5f;
+  --user-bubble-bg: #2563eb;  /* blue-600 */
+  --user-bubble-text: #ffffff;
+  --border-subtle: #334155;   /* slate-700 */
+  --sidebar-bg: #0f172a;
+  --sidebar-border: #1e293b;
+  --input-bg: #1e293b;
+  --input-ring: #334155;
+  --input-focus-ring: #3b82f6;
+  --scrollbar-thumb: #475569;
+  --scrollbar-track: transparent;
+  --toast-error: #fca5a5;
+  --toast-success: #86efac;
+  --toast-info: #94a3b8;
+  --success-fg: #4ade80;
+  --success-border: #22c55e;
+  --success-bg: rgba(34, 197, 94, 0.16);
+  --status-ok: #4ade80;
+  --status-error: #f87171;
+}
+
+/* ── Base resets ── */
 body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   margin: 0;
+  background-color: var(--surface-1);
+  color: var(--on-surface);
+  transition: background-color 0.2s, color 0.2s;
+}
+
+/* ── Custom scrollbar ── */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 9999px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: var(--on-surface-faint);
+}
+
+/* ── Selection color ── */
+::selection {
+  background-color: var(--accent-faint);
+  color: var(--on-surface);
+}
+
+/* ── Smooth transitions for theme toggle ── */
+.theme-transition,
+.theme-transition *,
+.theme-transition *::before,
+.theme-transition *::after {
+  transition: background-color 0.3s, border-color 0.3s, color 0.3s, box-shadow 0.3s !important;
+}
+
+/* ── Global focus ring (keyboard accessibility) ── */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* ── Button cursor ── */
+button:not(:disabled),
+[role='button']:not(:disabled) {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+
+/* ── Reusable component layer ── */
+@layer components {
+  /* Icon button: centralized hover/active/focus + cursor.
+     Size & shape stay controlled by Tailwind utilities in JSX. */
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--on-surface-dim);
+    transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+  }
+  .icon-btn:hover {
+    background-color: var(--surface-2);
+  }
+  .icon-btn:active {
+    background-color: var(--surface-3);
+    transform: scale(0.96);
+  }
+  .icon-btn:disabled {
+    opacity: 0.4;
+  }
+
+  /* Elevated surface card used by chart cards & artifact cards. */
+  .surface-card {
+    border: 1px solid var(--border-subtle);
+    background-color: var(--surface-0);
+    border-radius: 0.75rem;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    transition: box-shadow 0.15s ease, border-color 0.15s ease;
+  }
+  .surface-card:hover {
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+  }
+
+  /* Unified input bar (used in both landing and chat states). */
+  .input-bar {
+    background-color: var(--surface-0);
+    border: 1px solid var(--input-ring);
+    border-radius: 1rem;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .input-bar:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-faint);
+  }
+
+  /* Primary accent button (send / confirm actions). */
+  .btn-accent {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--accent);
+    color: #ffffff;
+    transition: background-color 0.15s ease, transform 0.1s ease, opacity 0.15s ease;
+  }
+  .btn-accent:hover:not(:disabled) {
+    background-color: var(--accent-hover);
+  }
+  .btn-accent:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+  .btn-accent:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  /* Menu / dropdown item — hover + selected states. */
+  .menu-item {
+    transition: background-color 0.12s ease;
+  }
+  .menu-item:not(.is-selected):hover {
+    background-color: var(--surface-2);
+  }
+}
+
+/* ── Entrance animation (used sparingly for perceived performance) ── */
+@keyframes ds-fade-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.fade-in {
+  animation: ds-fade-in 0.3s ease-out both;
+}
+
+/* ── Reduced motion ── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

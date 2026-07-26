@@ -150,6 +150,8 @@ export const setMemory: ToolHandler = {
     if (merged.title) {
       try {
         await ctx.prisma.task.update({ where: { id: ctx.taskId }, data: { title: merged.title } });
+        // Notify the frontend so the sidebar can update the task title in real time
+        ctx.emit?.({ type: 'task_meta', taskType: merged.type ?? null, taskTitle: merged.title });
       } catch {
         console.warn('memory.title_sync_failed', ctx.taskId);
       }

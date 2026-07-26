@@ -65,35 +65,31 @@ For numeric columns only:
 
 ### 4. Build Report
 
-Structure findings:
+**IMPORTANT: Keep the report CONCISE.** The orchestrator will pass your full output to the next agent, but the user should only see a 1-line summary from your `**Summary:**` line. Do NOT pad with redundant information.
+
+Structure findings — be brief and data-focused:
 
 ```markdown
 ## Validation Report
 
-### File Structure
 | Property | Value |
 |----------|-------|
 | Format | CSV / Excel |
 | Rows | {count} |
 | Columns | {count} |
-| Size | {memory} |
 
-### Column Summary
-| Column | Type | Missing | Unique | Status |
-|--------|------|---------|--------|--------|
-| {name} | {dtype} | {count} ({pct}%) | {count} | OK / High sparsity / Type mismatch |
+**Columns:** {list column names with types in one line, e.g. "Gender(int), Age(float), Debt(float), ..." }
 
-### Issues Found
-- {Issue 1 with column name and impact}
-- {Issue 2 with column name and impact}
-- None (if data is clean)
+**Issues:** {list issues, or "None" if clean}
 
-### Verdict
-**Ready for dashboard:** Yes / No / Yes with caveats
+**Ready for dashboard:** Yes / No
+```
 
-**Actions required:**
-- {Specific action if any}
-- None if ready
+Then end with your status line:
+
+```
+**Status:** DONE
+**Summary:** {rows} rows, {cols} cols, {0 issues / list issues if any}
 ```
 
 ## Errors

@@ -104,7 +104,7 @@ What would you like to do?
 ## Rules
 
 - DO NOT skip agent calls — each agent has specialized role
-- DO share intermediate reports with user (design spec)
+- DO NOT share full agent reports with the user — give 1-line progress updates only (e.g. "✅ Hợp lệ: 690 dòng, 16 cột")
 - DO create the dashboard regardless of data quality — skip bad columns, use what works
 - DO NOT block dashboard creation because data has issues — work around them:
   - Column with >50% nulls → skip it entirely
