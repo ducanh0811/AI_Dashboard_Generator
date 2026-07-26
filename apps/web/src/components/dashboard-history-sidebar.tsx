@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useTheme } from '../lib/theme-provider';
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -140,7 +139,6 @@ export function DashboardHistorySidebar({
   onToggle,
   refreshKey,
 }: DashboardHistorySidebarProps) {
-  const { theme } = useTheme();
   const [tasks, setTasks] = useState<TaskSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -279,10 +277,7 @@ export function DashboardHistorySidebar({
             <button
               type="button"
               onClick={onNewDashboard}
-              className="ml-auto flex h-7 items-center gap-1 rounded-full px-3 text-xs font-medium text-white shadow-sm transition-colors active:scale-[0.97]"
-              style={{ backgroundColor: 'var(--accent)' }}
-              onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--accent-hover)'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'var(--accent)'; }}
+              className="btn-accent ml-auto h-7 items-center gap-1 rounded-full px-3 text-xs font-medium shadow-sm"
               title="New dashboard"
             >
               <IconPlus className="h-3 w-3" />
@@ -318,7 +313,7 @@ export function DashboardHistorySidebar({
                       backgroundColor: isActive
                         ? 'var(--accent)'
                         : task.hasDashboard
-                          ? '#22c55e' /* emerald-500 */
+                          ? 'var(--status-ok)' /* emerald */
                           : 'var(--surface-4)',
                     }}
                   />
@@ -385,10 +380,7 @@ export function DashboardHistorySidebar({
                 <button
                   type="button"
                   onClick={onNewDashboard}
-                  className="mt-3 flex h-7 items-center gap-1 rounded-full px-3 text-xs font-medium text-white shadow-sm transition active:scale-[0.97]"
-                  style={{ backgroundColor: 'var(--accent)' }}
-                  onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--accent-hover)'; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'var(--accent)'; }}
+                  className="btn-accent mt-3 h-7 items-center gap-1 rounded-full px-3 text-xs font-medium shadow-sm"
                 >
                   <IconPlus className="h-3 w-3" />
                   Create
@@ -417,13 +409,11 @@ export function DashboardHistorySidebar({
                               type="button"
                               onClick={() => onSelectTask(task.id)}
                               data-active={isActive || undefined}
-                              className="group relative flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors duration-100"
+                              className={`menu-item group relative flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left duration-100 ${isActive ? 'is-selected' : ''}`}
                               style={{
                                 backgroundColor: isActive ? 'var(--accent-faint)' : 'transparent',
                                 color: isActive ? 'var(--accent)' : 'var(--on-surface)',
                               }}
-                              onMouseEnter={(e) => { if (!isActive) e.currentTarget.style.backgroundColor = 'var(--surface-2)'; }}
-                              onMouseLeave={(e) => { if (!isActive) e.currentTarget.style.backgroundColor = 'transparent'; }}
                             >
                               {/* Status dot */}
                               <span
@@ -432,7 +422,7 @@ export function DashboardHistorySidebar({
                                   backgroundColor: isActive
                                     ? 'var(--accent)'
                                     : task.hasDashboard
-                                      ? '#22c55e' /* emerald-500 */
+                                      ? 'var(--status-ok)' /* emerald */
                                       : 'var(--surface-4)',
                                   ...(isActive ? { boxShadow: '0 0 0 2px var(--accent-faint)' } : {}),
                                 }}
@@ -500,10 +490,8 @@ export function DashboardHistorySidebar({
                                       key={artifact.id}
                                       type="button"
                                       onClick={() => onSelectArchived(task.id, artifact)}
-                                      className="flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-[11px] transition-colors"
+                                      className="menu-item flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-[11px]"
                                       style={{ color: 'var(--on-surface-dim)' }}
-                                      onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--surface-2)'; }}
-                                      onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
                                     >
                                       <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: 'var(--surface-4)' }} />
                                       <span className="truncate">{versionLabel(artifact.name)}</span>

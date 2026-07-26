@@ -308,7 +308,7 @@ class ChartErrorBoundary extends Component<
       return (
         <div className="flex h-72 items-center justify-center rounded-xl border p-4" style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--surface-1)' }}>
           <div className="text-center">
-            <p className="text-sm font-medium" style={{ color: '#ef4444' }}>Chart render error</p>
+            <p className="text-sm font-medium" style={{ color: 'var(--status-error)' }}>Chart render error</p>
             <p className="mt-1 text-xs" style={{ color: 'var(--on-surface-faint)' }}>{this.props.chartTitle}</p>
           </div>
         </div>
@@ -370,7 +370,12 @@ function ChartCard({ chart }: { chart: DashboardChart }) {
   const chartType = (normalizedSpec.type || 'bar').toLowerCase();
 
   return (
-    <div className="surface-card overflow-hidden" style={{ borderColor: 'var(--border-subtle)' }}>
+    <div
+      className="surface-card overflow-hidden"
+      style={{ borderColor: 'var(--border-subtle)' }}
+      role="img"
+      aria-label={`${chartType} chart: ${chart.title}`}
+    >
       <div className="flex items-center justify-between gap-3 border-b px-5 py-3.5" style={{ borderColor: 'var(--border-subtle)' }}>
         <h4 className="truncate text-[14px] font-bold tracking-tight" style={{ color: 'var(--on-surface)' }}>
           {chart.title}
@@ -413,22 +418,15 @@ export function DashboardViewer({ spec }: DashboardViewerProps) {
   }
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="mb-6">
-        <h2 className="text-2xl font-bold" style={{ color: 'var(--on-surface)' }}>{dashboard.title}</h2>
-        <p className="mt-1 text-sm" style={{ color: 'var(--on-surface-faint)' }}>
-          {dashboard.charts.length} visualization{dashboard.charts.length !== 1 ? 's' : ''}
-        </p>
-      </div>
-
-      <div
-        className="grid auto-rows-fr gap-6"
-        style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 22rem), 1fr))' }}
-      >
-        {dashboard.charts.map((chart) => (
-          <ChartCard key={chart.id || chart.title} chart={chart} />
-        ))}
-      </div>
+    <div
+      className="fade-in grid auto-rows-fr gap-6"
+      style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 22rem), 1fr))' }}
+      role="region"
+      aria-label={`${dashboard.title} — ${dashboard.charts.length} charts`}
+    >
+      {dashboard.charts.map((chart) => (
+        <ChartCard key={chart.id || chart.title} chart={chart} />
+      ))}
     </div>
   );
 }

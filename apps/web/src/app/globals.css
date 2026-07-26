@@ -28,6 +28,11 @@
   --toast-error: #ef4444;
   --toast-success: #16a34a;
   --toast-info: #64748b;
+  --success-fg: #16a34a;
+  --success-border: #86efac;
+  --success-bg: #dcfce7;
+  --status-ok: #22c55e;
+  --status-error: #ef4444;
 }
 
 /* ── Dark theme ── */
@@ -56,6 +61,11 @@
   --toast-error: #fca5a5;
   --toast-success: #86efac;
   --toast-info: #94a3b8;
+  --success-fg: #4ade80;
+  --success-border: #22c55e;
+  --success-bg: rgba(34, 197, 94, 0.16);
+  --status-ok: #4ade80;
+  --status-error: #f87171;
 }
 
 /* ── Base resets ── */
@@ -157,6 +167,43 @@ button:disabled {
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-faint);
   }
+
+  /* Primary accent button (send / confirm actions). */
+  .btn-accent {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--accent);
+    color: #ffffff;
+    transition: background-color 0.15s ease, transform 0.1s ease, opacity 0.15s ease;
+  }
+  .btn-accent:hover:not(:disabled) {
+    background-color: var(--accent-hover);
+  }
+  .btn-accent:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+  .btn-accent:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  /* Menu / dropdown item — hover + selected states. */
+  .menu-item {
+    transition: background-color 0.12s ease;
+  }
+  .menu-item:not(.is-selected):hover {
+    background-color: var(--surface-2);
+  }
+}
+
+/* ── Entrance animation (used sparingly for perceived performance) ── */
+@keyframes ds-fade-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.fade-in {
+  animation: ds-fade-in 0.3s ease-out both;
 }
 
 /* ── Reduced motion ── */

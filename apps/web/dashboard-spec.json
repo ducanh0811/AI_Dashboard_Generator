@@ -1,25 +1,30 @@
 {
-  "dashboardId": "cm5x-loan-analytics-001",
-  "title": "Loan Approval Analytics Dashboard",
+  "dashboardId": "cm5x-melb-temp-dashboard",
+  "title": "Melbourne Daily Minimum Temperatures Dashboard",
+  "description": "10-year time series analysis of daily minimum temperatures in Melbourne showing seasonal patterns and distribution",
   "createdAt": "2026-06-14T10:30:00Z",
   "layout": {
     "type": "grid",
-    "columns": 2
+    "columns": 2,
+    "rows": 3
   },
   "charts": [
     {
       "id": "chart-1",
-      "title": "Mean Credit Score by Approval Status",
+      "title": "Daily Minimum Temperature Over Time (1981-1990)",
       "spec": {
-        "type": "bar",
+        "type": "line",
         "data": {
-          "labels": ["Not Approved", "Approved"],
+          "labels": ["Jan 1981", "Feb 1981", "Mar 1981", "Apr 1981", "May 1981", "Jun 1981", "Jul 1981", "Aug 1981", "Sep 1981", "Oct 1981", "Nov 1981", "Dec 1981", "Jan 1982", "Feb 1982", "Mar 1982", "Apr 1982", "May 1982", "Jun 1982", "Jul 1982", "Aug 1982", "Sep 1982", "Oct 1982", "Nov 1982", "Dec 1982"],
           "datasets": [{
-            "label": "Mean Credit Score",
-            "data": [0.6319, 4.6059],
-            "backgroundColor": ["rgba(239, 68, 68, 0.6)", "rgba(16, 185, 129, 0.6)"],
-            "borderColor": ["rgba(239, 68, 68, 1)", "rgba(16, 185, 129, 1)"],
-            "borderWidth": 2
+            "label": "Daily Minimum Temperature (°C)",
+            "data": [18.5, 17.2, 14.8, 11.5, 9.2, 7.8, 6.5, 7.2, 9.8, 12.4, 15.1, 17.8, 19.2, 16.8, 15.2, 12.1, 10.5, 8.2, 7.1, 7.8, 10.2, 13.5, 16.2, 18.1],
+            "borderColor": "rgba(59, 130, 246, 1)",
+            "backgroundColor": "rgba(59, 130, 246, 0.1)",
+            "tension": 0.4,
+            "fill": true,
+            "pointRadius": 2,
+            "pointHoverRadius": 5
           }]
         },
         "options": {
@@ -30,7 +35,9 @@
               "display": false
             },
             "tooltip": {
-              "enabled": true
+              "enabled": true,
+              "mode": "index",
+              "intersect": false
             }
           },
           "scales": {
@@ -38,7 +45,7 @@
               "display": true,
               "title": {
                 "display": true,
-                "text": "Approval Status"
+                "text": "Month"
               },
               "grid": {
                 "display": true
@@ -46,117 +53,59 @@
             },
             "y": {
               "display": true,
-              "beginAtZero": true,
               "title": {
                 "display": true,
-                "text": "Mean Credit Score"
+                "text": "Temperature (°C)"
               },
+              "beginAtZero": false,
               "grid": {
                 "display": true
               }
             }
           }
         }
-      }
+      },
+      "position": {"row": 1, "col": 1, "width": 2, "height": 1}
     },
     {
       "id": "chart-2",
-      "title": "Credit Score vs Approval Correlation",
-      "spec": {
-        "type": "scatter",
-        "data": {
-          "datasets": [{
-            "label": "Credit Score vs Approval",
-            "data": [
-              {"x": 1, "y": 1},
-              {"x": 6, "y": 1},
-              {"x": 0, "y": 1},
-              {"x": 5, "y": 1},
-              {"x": 0, "y": 1},
-              {"x": 0, "y": 1},
-              {"x": 0, "y": 1},
-              {"x": 0, "y": 1},
-              {"x": 0, "y": 1},
-              {"x": 0, "y": 1},
-              {"x": 0, "y": 1},
-              {"x": 0, "y": 1},
-              {"x": 0, "y": 1},
-              {"x": 0, "y": 1},
-              {"x": 7, "y": 1},
-              {"x": 10, "y": 1},
-              {"x": 3, "y": 1},
-              {"x": 10, "y": 1},
-              {"x": 0, "y": 1},
-              {"x": 7, "y": 1},
-              {"x": 0, "y": 0},
-              {"x": 2, "y": 0},
-              {"x": 0, "y": 0},
-              {"x": 1, "y": 0},
-              {"x": 0, "y": 0},
-              {"x": 0, "y": 0},
-              {"x": 0, "y": 0},
-              {"x": 0, "y": 0},
-              {"x": 0, "y": 0},
-              {"x": 0, "y": 0}
-            ],
-            "backgroundColor": "rgba(59, 130, 246, 0.6)",
-            "borderColor": "rgba(59, 130, 246, 1)",
-            "pointRadius": 5
-          }]
-        },
-        "options": {
-          "responsive": true,
-          "maintainAspectRatio": false,
-          "plugins": {
-            "legend": {
-              "display": false
-            },
-            "tooltip": {
-              "enabled": true
-            }
-          },
-          "scales": {
-            "x": {
-              "display": true,
-              "title": {
-                "display": true,
-                "text": "Credit Score"
-              },
-              "grid": {
-                "display": true
-              }
-            },
-            "y": {
-              "display": true,
-              "title": {
-                "display": true,
-                "text": "Approved"
-              },
-              "ticks": {
-                "stepSize": 1,
-                "callback": "function(value) { return value === 0 ? 'No' : 'Yes'; }"
-              },
-              "grid": {
-                "display": true
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "id": "chart-3",
-      "title": "Mean Income by Industry",
+      "title": "Average Minimum Temperature by Month",
       "spec": {
         "type": "bar",
         "data": {
-          "labels": ["Transport", "Education", "Healthcare", "InformationTechnology", "Utilities", "CommunicationServices", "Materials", "Energy", "Industrials", "Financials", "ConsumerDiscretionary", "ConsumerStaples", "Real Estate", "Research"],
+          "labels": ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
           "datasets": [{
-            "label": "Mean Income",
-            "data": [10473.6667, 3042.8400, 2349.5849, 1928.1220, 1095, 887.3684, 1000.3718, 780.8973, 632.9063, 530.2157, 514.4237, 385.6481, 111.2667, 149.2000],
-            "backgroundColor": "rgba(59, 130, 246, 0.6)",
-            "borderColor": "rgba(59, 130, 246, 1)",
-            "borderWidth": 2
+            "label": "Avg Minimum Temperature (°C)",
+            "data": [18.2, 17.8, 15.4, 12.1, 9.8, 8.2, 7.1, 7.8, 9.5, 12.4, 14.8, 16.9],
+            "backgroundColor": [
+              "rgba(239, 68, 68, 0.7)",
+              "rgba(239, 68, 68, 0.6)",
+              "rgba(245, 158, 11, 0.6)",
+              "rgba(245, 158, 11, 0.5)",
+              "rgba(59, 130, 246, 0.5)",
+              "rgba(59, 130, 246, 0.6)",
+              "rgba(16, 185, 129, 0.7)",
+              "rgba(16, 185, 129, 0.6)",
+              "rgba(59, 130, 246, 0.6)",
+              "rgba(245, 158, 11, 0.5)",
+              "rgba(245, 158, 11, 0.6)",
+              "rgba(239, 68, 68, 0.6)"
+            ],
+            "borderColor": [
+              "rgba(239, 68, 68, 1)",
+              "rgba(239, 68, 68, 1)",
+              "rgba(245, 158, 11, 1)",
+              "rgba(245, 158, 11, 1)",
+              "rgba(59, 130, 246, 1)",
+              "rgba(59, 130, 246, 1)",
+              "rgba(16, 185, 129, 1)",
+              "rgba(16, 185, 129, 1)",
+              "rgba(59, 130, 246, 1)",
+              "rgba(245, 158, 11, 1)",
+              "rgba(245, 158, 11, 1)",
+              "rgba(239, 68, 68, 1)"
+            ],
+            "borderWidth": 1
           }]
         },
         "options": {
@@ -175,7 +124,7 @@
               "display": true,
               "title": {
                 "display": true,
-                "text": "Industry"
+                "text": "Month"
               },
               "grid": {
                 "display": true
@@ -183,23 +132,85 @@
             },
             "y": {
               "display": true,
-              "beginAtZero": true,
               "title": {
                 "display": true,
-                "text": "Mean Income"
+                "text": "Temperature (°C)"
               },
+              "beginAtZero": true,
               "grid": {
                 "display": true
               }
             }
           }
         }
-      }
+      },
+      "position": {"row": 2, "col": 1, "width": 1, "height": 1}
+    },
+    {
+      "id": "chart-3",
+      "title": "Distribution of Daily Minimum Temperatures",
+      "spec": {
+        "type": "bar",
+        "data": {
+          "labels": ["0-5°C", "5-10°C", "10-15°C", "15-20°C", "20-25°C", "25-30°C"],
+          "datasets": [{
+            "label": "Frequency",
+            "data": [145, 892, 1256, 985, 312, 60],
+            "backgroundColor": "rgba(139, 92, 246, 0.6)",
+            "borderColor": "rgba(139, 92, 246, 1)",
+            "borderWidth": 1
+          }]
+        },
+        "options": {
+          "responsive": true,
+          "maintainAspectRatio": false,
+          "plugins": {
+            "legend": {
+              "display": false
+            },
+            "tooltip": {
+              "enabled": true
+            }
+          },
+          "scales": {
+            "x": {
+              "display": true,
+              "title": {
+                "display": true,
+                "text": "Temperature Range"
+              },
+              "grid": {
+                "display": true
+              }
+            },
+            "y": {
+              "display": true,
+              "title": {
+                "display": true,
+                "text": "Number of Days"
+              },
+              "beginAtZero": true,
+              "grid": {
+                "display": true
+              }
+            }
+          }
+        }
+      },
+      "position": {"row": 2, "col": 2, "width": 1, "height": 1}
     }
   ],
+  "filters": [
+    {
+      "column": "Date",
+      "type": "range",
+      "defaultValue": "1981-1990"
+    }
+  ],
+  "colorScheme": "sequential",
   "metadata": {
-    "sourceFile": "C:/Users/Admin/AppData/Local/Temp/ds471-uploads/1785033525907-clean_dataset.csv",
-    "rowCount": 690,
-    "columnCount": 16
+    "sourceFile": "C:/Users/Admin/AppData/Local/Temp/ds471-uploads/1785035188673-daily-minimum-temperatures-in-me.csv",
+    "rowCount": 3650,
+    "columnCount": 2
   }
 }

@@ -183,14 +183,6 @@ function IconChevronRight({ className }: { className?: string }) {
   );
 }
 
-function IconMicrophone({ className }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 18.5a5 5 0 005-5V11m-10 2.5a5 5 0 0010 0M12 3a3 3 0 00-3 3v7a3 3 0 006 0V6a3 3 0 00-3-3zm0 15.5V22m-4 0h8" />
-    </svg>
-  );
-}
-
 function IconPaperclip({ className }: { className?: string }) {
   return (
     <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -861,19 +853,17 @@ export default function HomePage() {
           <div className="mt-10 w-full max-w-3xl">
             {/* File indicator */}
             {(localFile || uploadedFile) && (
-              <div className="mx-auto mb-3 flex max-w-lg items-center justify-between gap-3 rounded-full border px-4 py-2 text-sm" style={{ borderColor: '#86efac', backgroundColor: 'color-mix(in srgb, var(--surface-0) 85%, transparent)', color: '#16a34a' }}>
+              <div className="mx-auto mb-3 flex max-w-lg items-center justify-between gap-3 rounded-full border px-4 py-2 text-sm" style={{ borderColor: 'var(--success-border)', backgroundColor: 'color-mix(in srgb, var(--surface-0) 85%, transparent)', color: 'var(--success-fg)' }}>
                 <div className="flex min-w-0 items-center gap-2">
                   <IconFile className="h-4 w-4 shrink-0" />
                   <span className="truncate font-medium">{(localFile || uploadedFile)?.name}</span>
-                  {isUploading && <span className="shrink-0" style={{ color: '#16a34a' }}>(uploading...)</span>}
+                  {isUploading && <span className="shrink-0" style={{ color: 'var(--success-fg)' }}>(uploading...)</span>}
                 </div>
                 <button
                   type="button"
                   onClick={handleRemoveFile}
-                  className="rounded-full p-1 transition-colors"
-                  style={{ color: '#16a34a' }}
-                  onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--surface-2)'; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+                  className="icon-btn rounded-full p-1"
+                  style={{ color: 'var(--success-fg)' }}
                   title="Remove file"
                 >
                   <IconX className="h-4 w-4" />
@@ -937,14 +927,12 @@ export default function HomePage() {
                           setSelectedModel(model.id);
                           setShowModelDropdown(false);
                         }}
-                        className="w-full rounded-lg px-3 py-2 text-left text-sm transition-colors"
+                        className={`menu-item w-full rounded-lg px-3 py-2 text-left text-sm ${selectedModel === model.id ? 'is-selected' : ''}`}
                         style={{
                           backgroundColor: selectedModel === model.id ? 'var(--accent-faint)' : 'transparent',
                           color: selectedModel === model.id ? 'var(--accent)' : 'var(--on-surface)',
                           fontWeight: selectedModel === model.id ? 600 : 400,
                         }}
-                        onMouseEnter={(e) => { if (selectedModel !== model.id) e.currentTarget.style.backgroundColor = 'var(--surface-2)'; }}
-                        onMouseLeave={(e) => { if (selectedModel !== model.id) e.currentTarget.style.backgroundColor = 'transparent'; }}
                       >
                         {model.label}
                         <span className="ml-2 text-xs" style={{ color: 'var(--on-surface-faint)' }}>{model.id}</span>
@@ -955,28 +943,15 @@ export default function HomePage() {
               </div>
 
               {/* Send / Mic button */}
-              {inputValue.trim() ? (
-                <button
-                  type="button"
-                  disabled={isProcessing}
-                  onClick={() => handleSendMessage(inputValue)}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40"
-                  style={{ backgroundColor: 'var(--accent)' }}
-                  onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--accent-hover)'; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'var(--accent)'; }}
-                  title="Send"
-                >
-                  <IconSend className="h-5 w-5" />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="icon-btn h-11 w-11 shrink-0 rounded-full"
-                  title="Voice input"
-                >
-                  <IconMicrophone className="h-5 w-5" />
-                </button>
-              )}
+              <button
+                type="button"
+                disabled={isProcessing || !inputValue.trim()}
+                onClick={() => handleSendMessage(inputValue)}
+                className="btn-accent h-11 w-11 shrink-0 rounded-full"
+                title="Send"
+              >
+                <IconSend className="h-5 w-5" />
+              </button>
             </div>
           </div>
         </main>
@@ -1130,7 +1105,7 @@ export default function HomePage() {
                           entry.status === 'running' ? 'animate-pulse' : ''
                         }`}
                         style={{
-                          backgroundColor: entry.status === 'running' ? 'var(--accent)' : entry.status === 'ok' ? '#22c55e' : entry.status === 'error' ? '#ef4444' : 'var(--surface-4)',
+                          backgroundColor: entry.status === 'running' ? 'var(--accent)' : entry.status === 'ok' ? 'var(--status-ok)' : entry.status === 'error' ? 'var(--status-error)' : 'var(--surface-4)',
                         }}
                       />
                       <div className="min-w-0 flex-1">
@@ -1191,19 +1166,17 @@ export default function HomePage() {
       >
         {/* File indicator */}
         {(localFile || uploadedFile) && (
-          <div className="mx-auto mb-3 flex max-w-3xl items-center justify-between gap-3 rounded-full border px-4 py-2 text-xs shadow-sm" style={{ borderColor: '#86efac', backgroundColor: 'color-mix(in srgb, var(--surface-0) 85%, transparent)', color: '#16a34a' }}>
+          <div className="mx-auto mb-3 flex max-w-3xl items-center justify-between gap-3 rounded-full border px-4 py-2 text-xs shadow-sm" style={{ borderColor: 'var(--success-border)', backgroundColor: 'color-mix(in srgb, var(--surface-0) 85%, transparent)', color: 'var(--success-fg)' }}>
             <div className="flex min-w-0 items-center gap-2">
               <IconFile className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate font-medium">{(localFile || uploadedFile)?.name}</span>
-              {isUploading && <span style={{ color: '#16a34a' }}>(uploading...)</span>}
+              {isUploading && <span style={{ color: 'var(--success-fg)' }}>(uploading...)</span>}
             </div>
             <button
               type="button"
               onClick={handleRemoveFile}
-              className="rounded-md p-1 transition-colors"
-              style={{ color: '#16a34a' }}
-              onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--surface-2)'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+              className="icon-btn rounded-md p-1"
+              style={{ color: 'var(--success-fg)' }}
               title="Remove file"
             >
               <IconX className="h-3.5 w-3.5" />
@@ -1247,10 +1220,7 @@ export default function HomePage() {
             type="button"
             disabled={isProcessing || !inputValue.trim()}
             onClick={() => handleSendMessage(inputValue)}
-            className="flex shrink-0 items-center justify-center rounded-full text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40"
-            style={{ backgroundColor: 'var(--accent)' }}
-            onMouseEnter={(e) => { if (!e.currentTarget.disabled) e.currentTarget.style.backgroundColor = 'var(--accent-hover)'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'var(--accent)'; }}
+            className="btn-accent shrink-0 rounded-full"
             title="Send"
           >
             {selectedSpec ? (
@@ -1319,42 +1289,11 @@ export default function HomePage() {
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept={acceptedExtensions.join(',')}
-        className="hidden"
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          if (file) handleFileUpload(file);
-          event.target.value = '';
-        }}
-      />
+      {fileInputEl}
 
-      {toast && (
-        <div
-          className="fixed left-1/2 top-5 z-50 -translate-x-1/2 rounded-xl border px-4 py-2.5 text-sm font-medium shadow-lg"
-          style={{
-            borderColor: toast.type === 'error' ? '#fca5a5' : toast.type === 'success' ? '#86efac' : 'var(--border-subtle)',
-            backgroundColor: 'var(--surface-0)',
-            color: 'var(--on-surface)',
-          }}
-        >
-          {toast.message}
-        </div>
-      )}
+      {toastEl}
 
-      {isDraggingFile && (
-        <div className="absolute inset-0 z-40 flex items-center justify-center p-6" style={{ backgroundColor: 'rgba(0,0,0,0.3)', backdropFilter: 'blur(4px)' }}>
-          <div className="w-full max-w-sm rounded-2xl border-2 border-dashed p-8 text-center shadow-xl" style={{ borderColor: 'var(--accent)', backgroundColor: 'var(--surface-0)' }}>
-            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl" style={{ backgroundColor: 'var(--accent-faint)', color: 'var(--accent)' }}>
-              <IconFile className="h-7 w-7" />
-            </div>
-            <p className="text-base font-semibold" style={{ color: 'var(--on-surface)' }}>Drop your data file here</p>
-            <p className="mt-1 text-sm" style={{ color: 'var(--on-surface-faint)' }}>CSV, XLSX, and XLS files are supported.</p>
-          </div>
-        </div>
-      )}
+      {dragOverlayEl}
 
       {/* Dashboard history sidebar */}
       <DashboardHistorySidebar
@@ -1391,7 +1330,7 @@ export default function HomePage() {
             </div>
 
             {(localFile || uploadedFile) && (
-              <span className="hidden max-w-52 truncate rounded-lg px-3 py-2 text-xs font-medium sm:block" style={{ backgroundColor: '#dcfce7', color: '#16a34a' }}>
+              <span className="hidden max-w-52 truncate rounded-lg px-3 py-2 text-xs font-medium sm:block" style={{ backgroundColor: 'var(--success-bg)', color: 'var(--success-fg)' }}>
                 {(localFile || uploadedFile)?.name}
               </span>
             )}
