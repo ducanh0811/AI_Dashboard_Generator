@@ -743,6 +743,60 @@ export default function HomePage() {
   const compactModelLabel = modelLabel.replace(/\s+Cloud$/, '');
 
   /* ────────────────────────────────────────────────────────────────── */
+  /*  Shared elements (rendered identically across the 3 layouts)      */
+  /*  Centralized here to keep visual language consistent (DRY).       */
+  /* ────────────────────────────────────────────────────────────────── */
+  const fileInputEl = (
+    <input
+      ref={fileInputRef}
+      type="file"
+      accept={acceptedExtensions.join(',')}
+      className="hidden"
+      onChange={(event) => {
+        const file = event.target.files?.[0];
+        if (file) handleFileUpload(file);
+        event.target.value = '';
+      }}
+    />
+  );
+
+  /** Toast — uses semantic tokens + icon so meaning isn't color-only.
+   *  aria-live announces to assistive tech without stealing focus. */
+  const toastEl = toast && (
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed left-1/2 top-5 z-50 flex -translate-x-1/2 items-center gap-2.5 rounded-xl border px-4 py-2.5 text-sm font-medium shadow-lg"
+      style={{
+        borderColor: toast.type === 'error' ? 'var(--toast-error)' : toast.type === 'success' ? 'var(--toast-success)' : 'var(--border-subtle)',
+        backgroundColor: 'var(--surface-0)',
+        color: 'var(--on-surface)',
+      }}
+    >
+      <span
+        className="inline-block h-2 w-2 shrink-0 rounded-full"
+        style={{
+          backgroundColor: toast.type === 'error' ? 'var(--toast-error)' : toast.type === 'success' ? 'var(--toast-success)' : 'var(--toast-info)',
+        }}
+      />
+      {toast.message}
+    </div>
+  );
+
+  /** Drag overlay — full-screen drop affordance. */
+  const dragOverlayEl = isDraggingFile && (
+    <div className="absolute inset-0 z-40 flex items-center justify-center p-6" style={{ backgroundColor: 'rgba(0,0,0,0.3)', backdropFilter: 'blur(4px)' }}>
+      <div className="w-full max-w-sm rounded-2xl border-2 border-dashed p-8 text-center shadow-xl" style={{ borderColor: 'var(--accent)', backgroundColor: 'var(--surface-0)' }}>
+        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl" style={{ backgroundColor: 'var(--accent-faint)', color: 'var(--accent)' }}>
+          <IconFile className="h-7 w-7" />
+        </div>
+        <p className="text-base font-semibold" style={{ color: 'var(--on-surface)' }}>Drop your data file here</p>
+        <p className="mt-1 text-sm" style={{ color: 'var(--on-surface-faint)' }}>CSV, XLSX, and XLS files are supported.</p>
+      </div>
+    </div>
+  );
+
+  /* ────────────────────────────────────────────────────────────────── */
   /*  LANDING / HERO STATE                                             */
   /* ────────────────────────────────────────────────────────────────── */
 
@@ -767,54 +821,20 @@ export default function HomePage() {
           refreshKey={sidebarRefreshKey}
         />
 
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept={acceptedExtensions.join(',')}
-          className="hidden"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (file) handleFileUpload(file);
-            event.target.value = '';
-          }}
-        />
+        {fileInputEl}
 
         {/* Toast */}
-        {toast && (
-          <div
-            className="fixed left-1/2 top-5 z-50 -translate-x-1/2 rounded-xl border px-4 py-2.5 text-sm font-medium shadow-lg"
-            style={{
-              borderColor: toast.type === 'error' ? '#fca5a5' : toast.type === 'success' ? '#86efac' : 'var(--border-subtle)',
-              backgroundColor: 'var(--surface-0)',
-              color: 'var(--on-surface)',
-            }}
-          >
-            {toast.message}
-          </div>
-        )}
+        {toastEl}
 
         {/* Drag overlay */}
-        {isDraggingFile && (
-          <div className="absolute inset-0 z-40 flex items-center justify-center p-6" style={{ backgroundColor: 'rgba(0,0,0,0.3)', backdropFilter: 'blur(4px)' }}>
-            <div className="w-full max-w-sm rounded-2xl border-2 border-dashed p-8 text-center shadow-xl" style={{ borderColor: 'var(--accent)', backgroundColor: 'var(--surface-0)' }}>
-              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl" style={{ backgroundColor: 'var(--accent-faint)', color: 'var(--accent)' }}>
-                <IconFile className="h-7 w-7" />
-              </div>
-              <p className="text-base font-semibold" style={{ color: 'var(--on-surface)' }}>Drop your data file here</p>
-              <p className="mt-1 text-sm" style={{ color: 'var(--on-surface-faint)' }}>CSV, XLSX, and XLS files are supported.</p>
-            </div>
-          </div>
-        )}
+        {dragOverlayEl}
 
         {/* Top-right controls */}
         <div className="absolute right-5 top-5 z-10 flex items-center gap-2">
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="flex h-9 w-9 items-center justify-center rounded-full transition-colors"
-            style={{ color: 'var(--on-surface-dim)' }}
-            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--surface-2)'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+            className="icon-btn h-9 w-9 rounded-full"
             title="Upload data file"
           >
             <IconPaperclip className="h-5 w-5" />
@@ -822,10 +842,7 @@ export default function HomePage() {
           <button
             type="button"
             onClick={toggleTheme}
-            className="flex h-9 w-9 items-center justify-center rounded-full transition-colors"
-            style={{ color: 'var(--on-surface-dim)' }}
-            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--surface-2)'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+            className="icon-btn h-9 w-9 rounded-full"
             title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
           >
             {theme === 'dark' ? <IconSun className="h-5 w-5" /> : <IconMoon className="h-5 w-5" />}
@@ -866,20 +883,14 @@ export default function HomePage() {
 
             {/* Input bar */}
             <div
-              className="flex h-16 items-center gap-2 rounded-full px-4 shadow-lg transition"
-              style={{
-                backgroundColor: 'var(--surface-0)',
-                border: '1px solid var(--input-ring)',
-              }}
+              className="input-bar flex h-16 items-center gap-2 px-4 shadow-lg"
             >
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isUploading}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-40"
+                className="icon-btn h-11 w-11 shrink-0 rounded-full"
                 style={{ color: 'var(--on-surface)' }}
-                onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--surface-2)'; }}
-                onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
                 title="Upload data file"
               >
                 <IconPlus className="h-5 w-5" />
@@ -903,10 +914,8 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={() => setShowModelDropdown((open) => !open)}
-                  className="hidden items-center gap-2 rounded-full px-3 py-2 text-base font-medium transition-colors sm:flex"
+                  className="icon-btn hidden items-center gap-2 rounded-full px-3 py-2 text-base font-medium sm:flex"
                   style={{ color: 'var(--on-surface)' }}
-                  onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--surface-2)'; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
                   title={modelLabel}
                 >
                   {compactModelLabel}
@@ -962,10 +971,7 @@ export default function HomePage() {
               ) : (
                 <button
                   type="button"
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors"
-                  style={{ color: 'var(--on-surface-dim)' }}
-                  onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--surface-2)'; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+                  className="icon-btn h-11 w-11 shrink-0 rounded-full"
                   title="Voice input"
                 >
                   <IconMicrophone className="h-5 w-5" />
@@ -1011,10 +1017,7 @@ export default function HomePage() {
           <button
             type="button"
             onClick={toggleTheme}
-            className="rounded-lg p-2 transition-colors"
-            style={{ color: 'var(--on-surface-dim)' }}
-            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--surface-2)'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+            className="icon-btn rounded-lg p-2"
             title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
           >
             {theme === 'dark' ? <IconSun className="h-4 w-4" /> : <IconMoon className="h-4 w-4" />}
@@ -1024,10 +1027,7 @@ export default function HomePage() {
           <button
             type="button"
             onClick={handleReset}
-            className="rounded-lg p-2 transition-colors"
-            style={{ color: 'var(--on-surface-dim)' }}
-            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--surface-2)'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+            className="icon-btn rounded-lg p-2"
             title="New workspace"
           >
             <IconPlus className="h-4 w-4" />
@@ -1037,10 +1037,7 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => setShowSidebar(false)}
-              className="hidden rounded-lg p-2 transition-colors lg:block"
-              style={{ color: 'var(--on-surface-dim)' }}
-              onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--surface-2)'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+              className="icon-btn hidden rounded-lg p-2 lg:block"
               title="Collapse chat"
             >
               <IconChevronLeft className="h-4 w-4" />
@@ -1215,23 +1212,17 @@ export default function HomePage() {
         )}
 
         <div
-          className="mx-auto flex max-w-3xl items-center gap-2 rounded-2xl px-3 py-2 transition"
-          style={{
-            backgroundColor: 'var(--surface-0)',
-            border: '1px solid var(--input-ring)',
-            boxShadow: selectedSpec ? 'none' : '0 10px 30px rgba(0,0,0,0.1)',
-          }}
+          className={`input-bar mx-auto flex max-w-3xl items-center gap-2 px-3 py-2 ${
+            selectedSpec ? '' : 'shadow-[0_10px_30px_rgba(0,0,0,0.1)]'
+          }`}
         >
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={isUploading}
-            className={`shrink-0 transition-colors disabled:opacity-40 ${
-              selectedSpec ? 'rounded-lg p-2' : 'flex h-10 w-10 items-center justify-center rounded-full'
+            className={`icon-btn shrink-0 disabled:opacity-40 ${
+              selectedSpec ? 'rounded-lg p-2' : 'h-10 w-10 rounded-full'
             }`}
-            style={{ color: 'var(--on-surface-dim)' }}
-            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--surface-2)'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
             title="Attach data file"
           >
             <IconPlus className={selectedSpec ? 'h-4 w-4' : 'h-5 w-5'} />
@@ -1291,42 +1282,11 @@ export default function HomePage() {
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
       >
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept={acceptedExtensions.join(',')}
-          className="hidden"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (file) handleFileUpload(file);
-            event.target.value = '';
-          }}
-        />
+        {fileInputEl}
 
-        {toast && (
-          <div
-            className="fixed left-1/2 top-5 z-50 -translate-x-1/2 rounded-xl border px-4 py-2.5 text-sm font-medium shadow-lg"
-            style={{
-              borderColor: toast.type === 'error' ? '#fca5a5' : toast.type === 'success' ? '#86efac' : 'var(--border-subtle)',
-              backgroundColor: 'var(--surface-0)',
-              color: 'var(--on-surface)',
-            }}
-          >
-            {toast.message}
-          </div>
-        )}
+        {toastEl}
 
-        {isDraggingFile && (
-          <div className="absolute inset-0 z-40 flex items-center justify-center p-6" style={{ backgroundColor: 'rgba(0,0,0,0.3)', backdropFilter: 'blur(4px)' }}>
-            <div className="w-full max-w-sm rounded-2xl border-2 border-dashed p-8 text-center shadow-xl" style={{ borderColor: 'var(--accent)', backgroundColor: 'var(--surface-0)' }}>
-              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl" style={{ backgroundColor: 'var(--accent-faint)', color: 'var(--accent)' }}>
-                <IconFile className="h-7 w-7" />
-              </div>
-              <p className="text-base font-semibold" style={{ color: 'var(--on-surface)' }}>Drop your data file here</p>
-              <p className="mt-1 text-sm" style={{ color: 'var(--on-surface-faint)' }}>CSV, XLSX, and XLS files are supported.</p>
-            </div>
-          </div>
-        )}
+        {dragOverlayEl}
 
         {/* Dashboard history sidebar */}
         <DashboardHistorySidebar
@@ -1417,10 +1377,8 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={() => setShowSidebar(true)}
-                  className="rounded-lg border p-2 transition-colors"
-                  style={{ borderColor: 'var(--border-subtle)', color: 'var(--on-surface-dim)' }}
-                  onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--surface-2)'; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+                  className="icon-btn rounded-lg border p-2"
+                  style={{ borderColor: 'var(--border-subtle)' }}
                   title="Open chat"
                 >
                   <IconChevronRight className="h-4 w-4" />

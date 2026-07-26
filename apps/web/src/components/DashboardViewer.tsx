@@ -175,11 +175,14 @@ function safeMergeOptions(safeSpec: ChartSpec): any {
       legend: { display: true },
       tooltip: {
         enabled: true,
-        backgroundColor: 'rgba(0, 0, 0, 0.8)',
+        // Dark tooltip reads well on both light & dark charts.
+        backgroundColor: 'rgba(15, 23, 42, 0.92)',
         padding: 12,
+        titleColor: '#f1f5f9',
+        bodyColor: '#e2e8f0',
         titleFont: { size: 13 },
         bodyFont: { size: 12 },
-        borderColor: 'rgba(255, 255, 255, 0.1)',
+        borderColor: 'rgba(148, 163, 184, 0.3)',
         borderWidth: 1,
         // Our safe callbacks — these ALWAYS win over AI-provided ones
         callbacks: {
@@ -295,14 +298,20 @@ function renderChart(spec: ChartSpec) {
 function ChartCard({ chart }: { chart: DashboardChart }) {
   // Normalize: AI may put type/data at chart level instead of inside spec
   const normalizedSpec = normalizeChartSpec(chart);
+  const chartType = (normalizedSpec.type || 'bar').toLowerCase();
 
   return (
-    <div className="overflow-hidden rounded-xl border shadow-sm transition hover:shadow-md" style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--surface-0)' }}>
-      <div className="flex items-center justify-between border-b px-5 py-3.5" style={{ borderColor: 'var(--border-subtle)' }}>
-        <h4 className="text-[14px] font-bold tracking-tight" style={{ color: 'var(--on-surface)' }}>
+    <div className="surface-card overflow-hidden" style={{ borderColor: 'var(--border-subtle)' }}>
+      <div className="flex items-center justify-between gap-3 border-b px-5 py-3.5" style={{ borderColor: 'var(--border-subtle)' }}>
+        <h4 className="truncate text-[14px] font-bold tracking-tight" style={{ color: 'var(--on-surface)' }}>
           {chart.title}
         </h4>
-        <div className="h-2 w-2 rounded-full bg-blue-500/80 animate-pulse" />
+        <span
+          className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide"
+          style={{ backgroundColor: 'var(--accent-faint)', color: 'var(--accent)' }}
+        >
+          {chartType}
+        </span>
       </div>
 
       <div className="p-5">

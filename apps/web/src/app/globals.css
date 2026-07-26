@@ -25,12 +25,15 @@
   --input-focus-ring: #93c5fd;
   --scrollbar-thumb: #cbd5e1;
   --scrollbar-track: transparent;
+  --toast-error: #ef4444;
+  --toast-success: #16a34a;
+  --toast-info: #64748b;
 }
 
 /* ── Dark theme ── */
 .dark {
-  --surface-0: #0f172a;       /* slate-900 */
-  --surface-1: #1e293b;       /* slate-800 */
+  --surface-0: #1e293b;       /* slate-800 — cards / elevated surfaces */
+  --surface-1: #0f172a;       /* slate-900 — page background */
   --surface-2: #334155;       /* slate-700 */
   --surface-3: #475569;       /* slate-600 */
   --surface-4: #64748b;       /* slate-500 */
@@ -50,6 +53,9 @@
   --input-focus-ring: #3b82f6;
   --scrollbar-thumb: #475569;
   --scrollbar-track: transparent;
+  --toast-error: #fca5a5;
+  --toast-success: #86efac;
+  --toast-info: #94a3b8;
 }
 
 /* ── Base resets ── */
@@ -88,4 +94,79 @@ body {
 .theme-transition *::before,
 .theme-transition *::after {
   transition: background-color 0.3s, border-color 0.3s, color 0.3s, box-shadow 0.3s !important;
+}
+
+/* ── Global focus ring (keyboard accessibility) ── */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* ── Button cursor ── */
+button:not(:disabled),
+[role='button']:not(:disabled) {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+
+/* ── Reusable component layer ── */
+@layer components {
+  /* Icon button: centralized hover/active/focus + cursor.
+     Size & shape stay controlled by Tailwind utilities in JSX. */
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--on-surface-dim);
+    transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+  }
+  .icon-btn:hover {
+    background-color: var(--surface-2);
+  }
+  .icon-btn:active {
+    background-color: var(--surface-3);
+    transform: scale(0.96);
+  }
+  .icon-btn:disabled {
+    opacity: 0.4;
+  }
+
+  /* Elevated surface card used by chart cards & artifact cards. */
+  .surface-card {
+    border: 1px solid var(--border-subtle);
+    background-color: var(--surface-0);
+    border-radius: 0.75rem;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    transition: box-shadow 0.15s ease, border-color 0.15s ease;
+  }
+  .surface-card:hover {
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+  }
+
+  /* Unified input bar (used in both landing and chat states). */
+  .input-bar {
+    background-color: var(--surface-0);
+    border: 1px solid var(--input-ring);
+    border-radius: 1rem;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .input-bar:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-faint);
+  }
+}
+
+/* ── Reduced motion ── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
