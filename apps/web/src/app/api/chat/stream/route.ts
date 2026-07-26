@@ -98,7 +98,10 @@ export async function POST(req: NextRequest) {
       if (fileContext) {
         parts.push(`[Data preview — first ~4000 chars of file content]:\n${fileContext}`);
       }
-      fullMessage = parts.join('\n\n') + '\n\n' + message;
+      // A sentinel terminates the injected data context so the GET /api/tasks/:id
+      // endpoint can reliably strip it when replaying history (the file preview
+      // contains arbitrary newlines, so a plain \n\n split would be ambiguous).
+      fullMessage = `${parts.join('\n\n')}\n\n[END DATA CONTEXT]\n\n${message}`;
     }
 
     const userMsg = await prisma.message.create({

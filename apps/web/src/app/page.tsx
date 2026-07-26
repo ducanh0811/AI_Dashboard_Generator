@@ -301,7 +301,7 @@ export default function HomePage() {
     }, 3000);
   }
 
-  /** Load a task from the server and restore its dashboard spec */
+  /** Load a task from the server and restore its chat history + dashboard spec */
   async function loadTask(taskId: string) {
     try {
       const res = await fetch(`/api/tasks/${taskId}`);
@@ -311,39 +311,59 @@ export default function HomePage() {
       }
       const data = await res.json();
       setTaskId(taskId);
-      setMessages(data.firstMessage
-        ? [{ role: 'user', content: data.firstMessage }]
-        : []
-      );
       setStreamingText('');
       setActivityLog([]);
 
-      // Load latest dashboard as an artifact
+      // Collect all dashboard artifacts (latest + archived) with their messageId
+      // so we can reattach the dashboard card to the assistant turn that created it.
+      const allArtifacts: Array<{ id: string; name: string; content: string; messageId?: string | null }> = [];
       if (data.dashboard?.content) {
-        try {
-          const parsed = JSON.parse(data.dashboard.content);
-          if (parsed && typeof parsed === 'object' && Array.isArray(parsed.charts)) {
-            upsertArtifact({
-              id: data.dashboard.id ?? `task-${taskId}`,
-              name: 'dashboard-spec.json',
-              content: data.dashboard.content,
-            });
-          }
-        } catch {
-          showToast('Invalid dashboard data.', 'error');
-        }
+        allArtifacts.push({
+          id: data.dashboard.id ?? `task-${taskId}`,
+          name: 'dashboard-spec.json',
+          content: data.dashboard.content,
+          messageId: data.dashboard.messageId ?? null,
+        });
       }
-
-      // Load archived dashboard versions as artifacts
       if (data.archivedDashboards?.length) {
         for (const artifact of data.archivedDashboards) {
-          upsertArtifact({
+          allArtifacts.push({
             id: artifact.id,
             name: artifact.name,
             content: artifact.content,
+            messageId: artifact.messageId ?? null,
           });
         }
       }
+
+      // Upsert every artifact so the workspace + sidebar history are restored.
+      for (const artifact of allArtifacts) {
+        upsertArtifact({
+          id: artifact.id,
+          name: artifact.name,
+          content: artifact.content,
+          messageId: artifact.messageId ?? null,
+        });
+      }
+
+      // Rebuild the chat transcript. Link each assistant message to the dashboard
+      // artifact(s) produced in that turn (matched by messageId) so the dashboard
+      // card reappears under the correct message after a reload.
+      const restoredMessages: Message[] = Array.isArray(data.messages)
+        ? data.messages.map((m: { id: string; role: 'user' | 'assistant'; content: string }) => {
+            if (m.role !== 'assistant') return { role: m.role, content: m.content };
+            const artifactIds = allArtifacts
+              .filter((a) => a.messageId === m.id)
+              .map((a) => a.id);
+            return {
+              role: 'assistant',
+              content: m.content,
+              artifactIds: artifactIds.length > 0 ? artifactIds : undefined,
+            };
+          })
+        : [];
+
+      setMessages(restoredMessages);
 
       if (!data.dashboard?.content) {
         showToast('This task has no dashboard yet.', 'info');
