@@ -152,11 +152,18 @@ Then end with your status line:
 | Data Structure | Use This Chart |
 |----------------|----------------|
 | Time series (date + metric) | line |
+| OHLC time series (open/high/low/close) | candlestick or ohlc |
 | Category comparison (cat + metric) | bar |
-| Part-to-whole (categories summing to 100%) | pie or doughnut (max 7 slices) |
+| Part-to-whole (≤7 categories) | pie or doughnut |
+| Part-to-whole (>7 categories) | treemap |
 | Relationship (metric + metric) | scatter |
-| Distribution (single metric) | histogram (if binned) or box plot |
-| Correlation matrix | heatmap |
+| 3-metric relationship | bubble |
+| 2D density / correlation grid | matrix (heatmap) |
+| Flow between two categorical stages | sankey |
+| Conversion pipeline | funnel |
+| Distribution (single metric) | histogram (use bar with binned labels) |
+| Multi-variate (≤5 variables) | radar |
+| Magnitude per category | polarArea |
 | Multi-series comparison | grouped bar or multi-line |
 
 ## Errors

@@ -183,13 +183,18 @@ Need further adjustments?
 | Data Structure | Chart Type |
 |----------------|------------|
 | Time series (date + metric) | `line` |
+| OHLC time series (open/high/low/close) | `candlestick` or `ohlc` |
 | Category comparison | `bar` |
 | Part-to-whole (≤7 categories) | `pie` or `doughnut` |
+| Part-to-whole (>7 categories) | `treemap` |
 | Relationship (2 metrics) | `scatter` |
-| Distribution (1 metric) | `histogram` (if binned) |
-| Correlation matrix | `heatmap` |
+| Distribution (1 metric) | `histogram` (use `bar` with binned labels) |
+| 2D density / correlation grid | `matrix` (heatmap) |
+| Flow between two categorical stages | `sankey` |
+| Conversion pipeline (sequential narrowing) | `funnel` |
 | Multi-variate (≤5 variables) | `radar` |
-| 3D comparison | `bubble` |
+| Magnitude per category (≤7) | `polarArea` |
+| 3D comparison (3 metrics) | `bubble` |
 
 ---
 

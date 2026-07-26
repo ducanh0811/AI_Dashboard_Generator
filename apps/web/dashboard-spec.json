@@ -1,27 +1,25 @@
 {
-  "dashboardId": "cm5x-dashboard-redesign-001",
-  "title": "Credit Approval Analytics Dashboard",
-  "createdAt": "2026-06-14T12:30:00Z",
+  "dashboardId": "cm5x-loan-analytics-001",
+  "title": "Loan Approval Analytics Dashboard",
+  "createdAt": "2026-06-14T10:30:00Z",
   "layout": {
     "type": "grid",
-    "columns": 2,
-    "rows": 4
+    "columns": 2
   },
   "charts": [
     {
       "id": "chart-1",
-      "title": "Approval Rate by Prior Default Status",
+      "title": "Mean Credit Score by Approval Status",
       "spec": {
         "type": "bar",
         "data": {
-          "labels": ["No Prior Default", "Has Prior Default"],
+          "labels": ["Not Approved", "Approved"],
           "datasets": [{
-            "label": "Approval Rate",
-            "data": [0.0699, 0.7867],
-            "backgroundColor": ["rgba(59, 130, 246, 0.7)", "rgba(239, 68, 68, 0.7)"],
-            "borderColor": ["rgba(59, 130, 246, 1)", "rgba(239, 68, 68, 1)"],
-            "borderWidth": 2,
-            "borderRadius": 8
+            "label": "Mean Credit Score",
+            "data": [0.6319, 4.6059],
+            "backgroundColor": ["rgba(239, 68, 68, 0.6)", "rgba(16, 185, 129, 0.6)"],
+            "borderColor": ["rgba(239, 68, 68, 1)", "rgba(16, 185, 129, 1)"],
+            "borderWidth": 2
           }]
         },
         "options": {
@@ -32,17 +30,7 @@
               "display": false
             },
             "tooltip": {
-              "enabled": true,
-              "backgroundColor": "rgba(255, 255, 255, 0.95)",
-              "titleColor": "#1F2937",
-              "bodyColor": "#374151",
-              "borderColor": "#E5E7EB",
-              "borderWidth": 1,
-              "padding": 12,
-              "displayColors": true,
-              "callbacks": {
-                "label": "function(context) { return (context.parsed.y * 100).toFixed(1) + '%'; }"
-              }
+              "enabled": true
             }
           },
           "scales": {
@@ -50,37 +38,21 @@
               "display": true,
               "title": {
                 "display": true,
-                "text": "Prior Default Status",
-                "color": "#6B7280",
-                "font": {"size": 13, "weight": "600"}
+                "text": "Approval Status"
               },
               "grid": {
-                "display": false
-              },
-              "ticks": {
-                "color": "#374151",
-                "font": {"size": 12}
+                "display": true
               }
             },
             "y": {
               "display": true,
               "beginAtZero": true,
-              "max": 1,
               "title": {
                 "display": true,
-                "text": "Approval Rate",
-                "color": "#6B7280",
-                "font": {"size": 13, "weight": "600"}
+                "text": "Mean Credit Score"
               },
               "grid": {
-                "display": true,
-                "color": "#E5E7EB",
-                "drawBorder": false
-              },
-              "ticks": {
-                "color": "#374151",
-                "font": {"size": 12},
-                "callback": "function(value) { return (value * 100).toFixed(0) + '%'; }"
+                "display": true
               }
             }
           }
@@ -89,18 +61,47 @@
     },
     {
       "id": "chart-2",
-      "title": "Approval Rate by Employment Status",
+      "title": "Credit Score vs Approval Correlation",
       "spec": {
-        "type": "bar",
+        "type": "scatter",
         "data": {
-          "labels": ["Unemployed", "Employed"],
           "datasets": [{
-            "label": "Approval Rate",
-            "data": [0.2481, 0.7085],
-            "backgroundColor": ["rgba(245, 158, 11, 0.7)", "rgba(16, 185, 129, 0.7)"],
-            "borderColor": ["rgba(245, 158, 11, 1)", "rgba(16, 185, 129, 1)"],
-            "borderWidth": 2,
-            "borderRadius": 8
+            "label": "Credit Score vs Approval",
+            "data": [
+              {"x": 1, "y": 1},
+              {"x": 6, "y": 1},
+              {"x": 0, "y": 1},
+              {"x": 5, "y": 1},
+              {"x": 0, "y": 1},
+              {"x": 0, "y": 1},
+              {"x": 0, "y": 1},
+              {"x": 0, "y": 1},
+              {"x": 0, "y": 1},
+              {"x": 0, "y": 1},
+              {"x": 0, "y": 1},
+              {"x": 0, "y": 1},
+              {"x": 0, "y": 1},
+              {"x": 0, "y": 1},
+              {"x": 7, "y": 1},
+              {"x": 10, "y": 1},
+              {"x": 3, "y": 1},
+              {"x": 10, "y": 1},
+              {"x": 0, "y": 1},
+              {"x": 7, "y": 1},
+              {"x": 0, "y": 0},
+              {"x": 2, "y": 0},
+              {"x": 0, "y": 0},
+              {"x": 1, "y": 0},
+              {"x": 0, "y": 0},
+              {"x": 0, "y": 0},
+              {"x": 0, "y": 0},
+              {"x": 0, "y": 0},
+              {"x": 0, "y": 0},
+              {"x": 0, "y": 0}
+            ],
+            "backgroundColor": "rgba(59, 130, 246, 0.6)",
+            "borderColor": "rgba(59, 130, 246, 1)",
+            "pointRadius": 5
           }]
         },
         "options": {
@@ -111,17 +112,7 @@
               "display": false
             },
             "tooltip": {
-              "enabled": true,
-              "backgroundColor": "rgba(255, 255, 255, 0.95)",
-              "titleColor": "#1F2937",
-              "bodyColor": "#374151",
-              "borderColor": "#E5E7EB",
-              "borderWidth": 1,
-              "padding": 12,
-              "displayColors": true,
-              "callbacks": {
-                "label": "function(context) { return (context.parsed.y * 100).toFixed(1) + '%'; }"
-              }
+              "enabled": true
             }
           },
           "scales": {
@@ -129,37 +120,24 @@
               "display": true,
               "title": {
                 "display": true,
-                "text": "Employment Status",
-                "color": "#6B7280",
-                "font": {"size": 13, "weight": "600"}
+                "text": "Credit Score"
               },
               "grid": {
-                "display": false
-              },
-              "ticks": {
-                "color": "#374151",
-                "font": {"size": 12}
+                "display": true
               }
             },
             "y": {
               "display": true,
-              "beginAtZero": true,
-              "max": 1,
               "title": {
                 "display": true,
-                "text": "Approval Rate",
-                "color": "#6B7280",
-                "font": {"size": 13, "weight": "600"}
-              },
-              "grid": {
-                "display": true,
-                "color": "#E5E7EB",
-                "drawBorder": false
+                "text": "Approved"
               },
               "ticks": {
-                "color": "#374151",
-                "font": {"size": 12},
-                "callback": "function(value) { return (value * 100).toFixed(0) + '%'; }"
+                "stepSize": 1,
+                "callback": "function(value) { return value === 0 ? 'No' : 'Yes'; }"
+              },
+              "grid": {
+                "display": true
               }
             }
           }
@@ -168,392 +146,50 @@
     },
     {
       "id": "chart-3",
-      "title": "Approval Rate by Industry",
-      "layout": {"colSpan": 2},
+      "title": "Mean Income by Industry",
       "spec": {
         "type": "bar",
         "data": {
-          "labels": ["Utilities", "Information Technology", "Transport", "Materials", "Education", "Industrials", "Energy", "Communication Services", "Consumer Staples", "Research", "Financials", "Consumer Discretionary", "Real Estate", "Healthcare"],
+          "labels": ["Transport", "Education", "Healthcare", "InformationTechnology", "Utilities", "CommunicationServices", "Materials", "Energy", "Industrials", "Financials", "ConsumerDiscretionary", "ConsumerStaples", "Real Estate", "Research"],
           "datasets": [{
-            "label": "Approval Rate",
-            "data": [0.8421, 0.7073, 0.6667, 0.6538, 0.5600, 0.5156, 0.4521, 0.4211, 0.3519, 0.3000, 0.2745, 0.2373, 0.2333, 0.1321],
-            "backgroundColor": [
-              "rgba(59, 130, 246, 0.9)",
-              "rgba(59, 130, 246, 0.85)",
-              "rgba(59, 130, 246, 0.8)",
-              "rgba(59, 130, 246, 0.75)",
-              "rgba(59, 130, 246, 0.7)",
-              "rgba(59, 130, 246, 0.65)",
-              "rgba(59, 130, 246, 0.6)",
-              "rgba(59, 130, 246, 0.55)",
-              "rgba(59, 130, 246, 0.5)",
-              "rgba(59, 130, 246, 0.45)",
-              "rgba(59, 130, 246, 0.4)",
-              "rgba(59, 130, 246, 0.35)",
-              "rgba(59, 130, 246, 0.3)",
-              "rgba(59, 130, 246, 0.25)"
-            ],
+            "label": "Mean Income",
+            "data": [10473.6667, 3042.8400, 2349.5849, 1928.1220, 1095, 887.3684, 1000.3718, 780.8973, 632.9063, 530.2157, 514.4237, 385.6481, 111.2667, 149.2000],
+            "backgroundColor": "rgba(59, 130, 246, 0.6)",
             "borderColor": "rgba(59, 130, 246, 1)",
-            "borderWidth": 2,
-            "borderRadius": 6
+            "borderWidth": 2
           }]
         },
         "options": {
           "responsive": true,
           "maintainAspectRatio": false,
-          "indexAxis": "y",
           "plugins": {
             "legend": {
               "display": false
             },
             "tooltip": {
-              "enabled": true,
-              "backgroundColor": "rgba(255, 255, 255, 0.95)",
-              "titleColor": "#1F2937",
-              "bodyColor": "#374151",
-              "borderColor": "#E5E7EB",
-              "borderWidth": 1,
-              "padding": 12,
-              "displayColors": true,
-              "callbacks": {
-                "label": "function(context) { return (context.parsed.x * 100).toFixed(1) + '%'; }"
-              }
+              "enabled": true
             }
           },
           "scales": {
             "x": {
               "display": true,
-              "beginAtZero": true,
-              "max": 1,
               "title": {
                 "display": true,
-                "text": "Approval Rate",
-                "color": "#6B7280",
-                "font": {"size": 13, "weight": "600"}
-              },
-              "grid": {
-                "display": true,
-                "color": "#E5E7EB",
-                "drawBorder": false
-              },
-              "ticks": {
-                "color": "#374151",
-                "font": {"size": 12},
-                "callback": "function(value) { return (value * 100).toFixed(0) + '%'; }"
-              }
-            },
-            "y": {
-              "display": true,
-              "title": {
-                "display": false,
                 "text": "Industry"
               },
               "grid": {
-                "display": false
-              },
-              "ticks": {
-                "color": "#374151",
-                "font": {"size": 12, "weight": "500"}
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "id": "chart-4",
-      "title": "Credit Score vs Approval",
-      "spec": {
-        "type": "scatter",
-        "data": {
-          "datasets": [{
-            "label": "Applications",
-            "data": [
-              {"x": 1, "y": 1}, {"x": 6, "y": 1}, {"x": 0, "y": 1}, {"x": 5, "y": 1},
-              {"x": 0, "y": 1}, {"x": 0, "y": 1}, {"x": 0, "y": 1}, {"x": 0, "y": 1},
-              {"x": 0, "y": 1}, {"x": 0, "y": 1}, {"x": 0, "y": 1}, {"x": 0, "y": 1},
-              {"x": 0, "y": 1}, {"x": 0, "y": 1}, {"x": 7, "y": 1}, {"x": 10, "y": 1},
-              {"x": 3, "y": 1}, {"x": 10, "y": 1}, {"x": 0, "y": 1}, {"x": 7, "y": 1},
-              {"x": 2, "y": 0}, {"x": 4, "y": 0}, {"x": 1, "y": 0}, {"x": 0, "y": 0},
-              {"x": 5, "y": 0}, {"x": 8, "y": 0}, {"x": 3, "y": 0}, {"x": 6, "y": 0},
-              {"x": 9, "y": 0}, {"x": 11, "y": 0}
-            ],
-            "backgroundColor": "rgba(139, 92, 246, 0.6)",
-            "borderColor": "rgba(139, 92, 246, 1)",
-            "pointRadius": 6,
-            "pointHoverRadius": 8,
-            "pointBorderWidth": 2
-          }]
-        },
-        "options": {
-          "responsive": true,
-          "maintainAspectRatio": false,
-          "plugins": {
-            "legend": {
-              "display": true,
-              "position": "top",
-              "labels": {
-                "color": "#374151",
-                "font": {"size": 12, "weight": "500"},
-                "usePointStyle": true,
-                "pointStyle": "circle"
-              }
-            },
-            "tooltip": {
-              "enabled": true,
-              "backgroundColor": "rgba(255, 255, 255, 0.95)",
-              "titleColor": "#1F2937",
-              "bodyColor": "#374151",
-              "borderColor": "#E5E7EB",
-              "borderWidth": 1,
-              "padding": 12,
-              "displayColors": true,
-              "callbacks": {
-                "label": "function(context) { return 'Credit Score: ' + context.parsed.x; }"
-              }
-            }
-          },
-          "scales": {
-            "x": {
-              "display": true,
-              "title": {
-                "display": true,
-                "text": "Credit Score",
-                "color": "#6B7280",
-                "font": {"size": 13, "weight": "600"}
-              },
-              "beginAtZero": true,
-              "grid": {
-                "display": true,
-                "color": "#E5E7EB",
-                "drawBorder": false
-              },
-              "ticks": {
-                "color": "#374151",
-                "font": {"size": 12}
+                "display": true
               }
             },
             "y": {
               "display": true,
-              "title": {
-                "display": true,
-                "text": "Approved",
-                "color": "#6B7280",
-                "font": {"size": 13, "weight": "600"}
-              },
-              "min": -0.1,
-              "max": 1.1,
-              "ticks": {
-                "stepSize": 1,
-                "color": "#374151",
-                "font": {"size": 12},
-                "callback": "function(value) { return value === 1 ? 'Yes' : 'No'; }"
-              },
-              "grid": {
-                "display": true,
-                "color": "#E5E7EB",
-                "drawBorder": false
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "id": "chart-5",
-      "title": "Credit Score vs Approval Outcome",
-      "spec": {
-        "type": "scatter",
-        "data": {
-          "datasets": [
-            {
-              "label": "Approved",
-              "data": [
-                {"x": 1, "y": 1}, {"x": 6, "y": 1}, {"x": 5, "y": 1}, {"x": 3, "y": 1},
-                {"x": 10, "y": 1}, {"x": 7, "y": 1}, {"x": 4, "y": 1}, {"x": 8, "y": 1}, {"x": 9, "y": 1}
-              ],
-              "backgroundColor": "rgba(16, 185, 129, 0.7)",
-              "borderColor": "rgba(16, 185, 129, 1)",
-              "pointRadius": 7,
-              "pointHoverRadius": 9,
-              "pointBorderWidth": 2
-            },
-            {
-              "label": "Rejected",
-              "data": [
-                {"x": 2, "y": 0}, {"x": 1, "y": 0}, {"x": 0, "y": 0}, {"x": 5, "y": 0},
-                {"x": 3, "y": 0}, {"x": 6, "y": 0}, {"x": 9, "y": 0}, {"x": 11, "y": 0}, {"x": 4, "y": 0}
-              ],
-              "backgroundColor": "rgba(239, 68, 68, 0.7)",
-              "borderColor": "rgba(239, 68, 68, 1)",
-              "pointRadius": 7,
-              "pointHoverRadius": 9,
-              "pointBorderWidth": 2
-            }
-          ]
-        },
-        "options": {
-          "responsive": true,
-          "maintainAspectRatio": false,
-          "plugins": {
-            "legend": {
-              "display": true,
-              "position": "top",
-              "labels": {
-                "color": "#374151",
-                "font": {"size": 12, "weight": "500"},
-                "usePointStyle": true,
-                "pointStyle": "circle"
-              }
-            },
-            "tooltip": {
-              "enabled": true,
-              "backgroundColor": "rgba(255, 255, 255, 0.95)",
-              "titleColor": "#1F2937",
-              "bodyColor": "#374151",
-              "borderColor": "#E5E7EB",
-              "borderWidth": 1,
-              "padding": 12,
-              "displayColors": true,
-              "callbacks": {
-                "label": "function(context) { return context.dataset.label + ' - Credit Score: ' + context.parsed.x; }"
-              }
-            }
-          },
-          "scales": {
-            "x": {
-              "display": true,
-              "title": {
-                "display": true,
-                "text": "Credit Score",
-                "color": "#6B7280",
-                "font": {"size": 13, "weight": "600"}
-              },
               "beginAtZero": true,
-              "grid": {
-                "display": true,
-                "color": "#E5E7EB",
-                "drawBorder": false
-              },
-              "ticks": {
-                "color": "#374151",
-                "font": {"size": 12}
-              }
-            },
-            "y": {
-              "display": true,
               "title": {
                 "display": true,
-                "text": "Approval Outcome",
-                "color": "#6B7280",
-                "font": {"size": 13, "weight": "600"}
-              },
-              "min": -0.1,
-              "max": 1.1,
-              "ticks": {
-                "stepSize": 1,
-                "color": "#374151",
-                "font": {"size": 12},
-                "callback": "function(value) { return value === 1 ? 'Approved' : 'Rejected'; }"
+                "text": "Mean Income"
               },
               "grid": {
-                "display": true,
-                "color": "#E5E7EB",
-                "drawBorder": false
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "id": "chart-6",
-      "title": "Employment Rate by Industry",
-      "layout": {"colSpan": 2},
-      "spec": {
-        "type": "bar",
-        "data": {
-          "labels": ["Materials", "Utilities", "Information Technology", "Industrials", "Education", "Healthcare", "Energy", "Communication Services", "Financials", "Consumer Staples", "Research", "Transport", "Consumer Discretionary", "Real Estate"],
-          "datasets": [{
-            "label": "Employment Rate",
-            "data": [0.6410, 0.6316, 0.5366, 0.5000, 0.4800, 0.4340, 0.4247, 0.4737, 0.2941, 0.2963, 0.3000, 0.3333, 0.2203, 0.1333],
-            "backgroundColor": [
-              "rgba(16, 185, 129, 0.9)",
-              "rgba(16, 185, 129, 0.85)",
-              "rgba(16, 185, 129, 0.8)",
-              "rgba(16, 185, 129, 0.75)",
-              "rgba(16, 185, 129, 0.7)",
-              "rgba(16, 185, 129, 0.65)",
-              "rgba(16, 185, 129, 0.6)",
-              "rgba(16, 185, 129, 0.55)",
-              "rgba(16, 185, 129, 0.5)",
-              "rgba(16, 185, 129, 0.45)",
-              "rgba(16, 185, 129, 0.4)",
-              "rgba(16, 185, 129, 0.35)",
-              "rgba(16, 185, 129, 0.3)",
-              "rgba(16, 185, 129, 0.25)"
-            ],
-            "borderColor": "rgba(16, 185, 129, 1)",
-            "borderWidth": 2,
-            "borderRadius": 6
-          }]
-        },
-        "options": {
-          "responsive": true,
-          "maintainAspectRatio": false,
-          "indexAxis": "y",
-          "plugins": {
-            "legend": {
-              "display": false
-            },
-            "tooltip": {
-              "enabled": true,
-              "backgroundColor": "rgba(255, 255, 255, 0.95)",
-              "titleColor": "#1F2937",
-              "bodyColor": "#374151",
-              "borderColor": "#E5E7EB",
-              "borderWidth": 1,
-              "padding": 12,
-              "displayColors": true,
-              "callbacks": {
-                "label": "function(context) { return (context.parsed.x * 100).toFixed(1) + '%'; }"
-              }
-            }
-          },
-          "scales": {
-            "x": {
-              "display": true,
-              "beginAtZero": true,
-              "max": 1,
-              "title": {
-                "display": true,
-                "text": "Employment Rate",
-                "color": "#6B7280",
-                "font": {"size": 13, "weight": "600"}
-              },
-              "grid": {
-                "display": true,
-                "color": "#E5E7EB",
-                "drawBorder": false
-              },
-              "ticks": {
-                "color": "#374151",
-                "font": {"size": 12},
-                "callback": "function(value) { return (value * 100).toFixed(0) + '%'; }"
-              }
-            },
-            "y": {
-              "display": true,
-              "title": {
-                "display": false,
-                "text": "Industry"
-              },
-              "grid": {
-                "display": false
-              },
-              "ticks": {
-                "color": "#374151",
-                "font": {"size": 12, "weight": "500"}
+                "display": true
               }
             }
           }
@@ -562,7 +198,7 @@
     }
   ],
   "metadata": {
-    "sourceFile": "C:/Users/Admin/AppData/Local/Temp/ds471-uploads/1785031244888-clean_dataset.csv",
+    "sourceFile": "C:/Users/Admin/AppData/Local/Temp/ds471-uploads/1785033525907-clean_dataset.csv",
     "rowCount": 690,
     "columnCount": 16
   }

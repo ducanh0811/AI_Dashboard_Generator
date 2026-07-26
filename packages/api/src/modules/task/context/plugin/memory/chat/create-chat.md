@@ -24,7 +24,7 @@ You are in a general chat conversation with the user. Be helpful, concise, and a
 |-------|---------------|
 | Supported formats | CSV, Excel (.xlsx, .xls) |
 | Workflow | Upload → Validate → Analyze → Design → Generate |
-| Chart types | bar, line, pie, doughnut, radar, polarArea, scatter, bubble |
+| Chart types | bar, line, pie, doughnut, radar, polarArea, scatter, bubble, treemap, matrix, funnel, sankey, candlestick, ohlc |
 | Data requirements | At least 2 columns, no completely empty columns |
 | Best practices | Time series → line, Categories → bar, Parts-of-whole → pie |
 
@@ -101,7 +101,7 @@ A: CSV and Excel (.xlsx, .xls). Upload via the file upload button.
 A: Files up to {limit TBD} MB. For larger datasets, consider sampling or aggregation.
 
 **Q: What charts can you generate?**
-A: bar, line, pie, doughnut, radar, polarArea, scatter, bubble — all via Chart.js.
+A: bar, line, pie, doughnut, radar, polarArea, scatter, bubble, treemap, matrix (heatmap), funnel, sankey, candlestick, ohlc — all via Chart.js.
 
 **Q: Can I customize the dashboard?**
 A: Yes — after generation, you can modify charts, layout, colors, and add new visualizations.

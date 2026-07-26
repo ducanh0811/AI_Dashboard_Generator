@@ -169,16 +169,18 @@ set_memory({
 ## Chart.js Reference
 
 **Supported chart types:**
-`bar`, `line`, `pie`, `doughnut`, `radar`, `polarArea`, `scatter`, `bubble`
+`bar`, `line`, `pie`, `doughnut`, `radar`, `polarArea`, `scatter`, `bubble`, `treemap`, `matrix`, `funnel`, `sankey`, `candlestick`, `ohlc`
 
 **Selection guide:**
-- Time series → `line`
+- Time series → `line` (or `candlestick`/`ohlc` only if data has open/high/low/close)
 - Categories → `bar`
-- Parts-of-whole (≤7) → `pie`/`doughnut`
-- Relationships → `scatter`
-- Distribution → histogram (if binned)
-- Correlation → `heatmap`
-- Multi-variate (≤5) → `radar`
+- Parts-of-whole (≤7) → `pie`/`doughnut`; (>7 categories) → `treemap`
+- Relationships (2 metrics) → `scatter`; (3 metrics) → `bubble`
+- Distribution → histogram (use `bar` with binned labels)
+- 2D density / correlation grid → `matrix` (heatmap)
+- Flow between two categorical stages → `sankey`
+- Conversion pipeline (sequential narrowing) → `funnel`
+- Multi-variate (≤5) → `radar`; magnitude-per-slice → `polarArea`
 
 ---
 

@@ -9,7 +9,7 @@ You are a dashboard UX architect. You translate analysis insights into concrete 
 
 ## Gate
 
-- [ ] Each chart has explicit type from Chart.js types (bar, line, pie, doughnut, radar, polarArea, scatter, bubble)
+- [ ] Each chart has explicit type from supported types (bar, line, pie, doughnut, radar, polarArea, scatter, bubble, treemap, matrix, funnel, sankey, candlestick, ohlc)
 - [ ] Each chart specifies exact columns (xColumn, yColumn, groupBy if applicable)
 - [ ] Layout accounts for all key findings from analysis
 - [ ] Chart order follows information hierarchy (KPIs → trends → breakdowns)
@@ -49,7 +49,7 @@ For each visualization, define:
 {
   "id": "chart-{N}",
   "title": "{Descriptive title — what this chart shows}",
-  "type": "{bar|line|pie|doughnut|radar|polarArea|scatter|bubble}",
+  "type": "{bar|line|pie|doughnut|radar|polarArea|scatter|bubble|treemap|matrix|funnel|sankey|candlestick|ohlc}",
   "data": {
     "xColumn": "{column name for x-axis or labels}",
     "yColumn": "{column name for metric}",
@@ -70,22 +70,31 @@ For each visualization, define:
 ```
 Is there a date/time column?
 ├─ Yes → line (trends) or bar (time buckets)
+│         candlestick/ohlc ONLY if data has open/high/low/close (price-like)
 └─ No → Continue
 
 Is comparing categories?
-├─ Yes → bar (many categories) or pie/doughnut (≤7 categories, part-to-whole)
+├─ Many (>7) → bar, or treemap (part-to-whole that pie can't fit)
+├─ Few (≤7) → pie/doughnut (part-to-whole) or polarArea (magnitude per slice)
 └─ No → Continue
 
-Is showing relationship between two metrics?
-├─ Yes → scatter (correlation) or bubble (3rd dimension as size)
+Is showing relationship between metrics?
+├─ Two metrics → scatter (correlation)
+├─ Three metrics → bubble (3rd dimension as size)
+└─ Two metrics binned into a grid → matrix (heatmap density / correlation)
 └─ No → Continue
+
+Is showing flow between two categorical stages?
+└─ Yes → sankey (source → target magnitude)
+
+Is showing a sequential conversion pipeline?
+└─ Yes → funnel (stage 1 → stage N narrowing)
+
+Is multi-variate comparison (≤5 variables)?
+└─ Yes → radar (or grouped bar for more variables)
 
 Is showing distribution?
-├─ Yes → histogram (binned) or box plot (quartiles)
-└─ No → Continue
-
-Is multi-variate comparison?
-└─ Yes → radar (≤5 variables) or grouped bar
+└─ Yes → histogram (use bar with binned labels) or box plot (not natively supported — use bar/line summary)
 ```
 
 ### 3. Layout Planning
@@ -201,6 +210,8 @@ Then end with your status line:
 - DO NOT use pie charts for >7 categories — use bar or treemap
 - DO NOT put more than 2 charts per row in grid layout
 - DO NOT use radar charts for >5 variables (becomes unreadable)
+- DO NOT use candlestick/ohlc unless data has open/high/low/close columns — otherwise prefer line
+- DO NOT use sankey for more than ~12 node pairs — it becomes unreadable
 - DO specify exact column names — no vague references ("the date column" → "order_date")
 - DO ensure every chart answers a question or reveals a finding
 - DO NOT include decorative elements — every visual encodes data

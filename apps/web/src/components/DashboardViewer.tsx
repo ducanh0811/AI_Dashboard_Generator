@@ -1,16 +1,37 @@
 'use client';
 
-import { Component } from 'react';
-import { Bar, Line, Pie, Doughnut, Scatter } from 'react-chartjs-2';
+import { Component, type ComponentType } from 'react';
+import { Bar, Line, Pie, Doughnut, Scatter, Radar, PolarArea, Bubble, Chart } from 'react-chartjs-2';
 import type { TooltipItem } from 'chart.js';
+import { Chart as ChartJS, registerables } from 'chart.js';
+// Extension controllers — not part of chart.js core `registerables`.
+import { TreemapController, TreemapElement } from 'chartjs-chart-treemap';
+import { MatrixController, MatrixElement } from 'chartjs-chart-matrix';
+import { FunnelController, TrapezoidElement } from 'chartjs-chart-funnel';
+import { SankeyController, Flow } from 'chartjs-chart-sankey';
+import { CandlestickController, CandlestickElement, OhlcController, OhlcElement } from 'chartjs-chart-financial';
+
+ChartJS.register(
+  ...registerables,
+  // Extension controllers + their custom elements.
+  TreemapController, TreemapElement,
+  MatrixController, MatrixElement,
+  FunnelController, TrapezoidElement,
+  SankeyController, Flow,
+  CandlestickController, CandlestickElement,
+  OhlcController, OhlcElement,
+);
 
 interface ChartSpec {
   type: string;
   data: {
     labels?: string[];
+    // `unknown[]` because different chart types use different data point shapes:
+    // numbers (bar/line/funnel), {x,y} (scatter), {x,y,r} (bubble), {x,y,v} (matrix/heatmap),
+    // {from,to,flow} (sankey), {x,o,h,l,c} (candlestick), arbitrary objects (treemap).
     datasets: Array<{
       label?: string;
-      data: (number | null | { x: number; y: number; r?: number })[];
+      data: unknown[];
       backgroundColor?: string | string[];
       borderColor?: string | string[];
       borderWidth?: number;
@@ -20,6 +41,16 @@ interface ChartSpec {
   };
   options?: unknown;
 }
+
+// react-chartjs-2's `Chart` component is strictly typed against the Chart.js
+// ChartTypeRegistry. Not all extension packages ship type augmentations
+// (treemap/funnel/sankey have no .d.ts), so we cast to a loose component to pass
+// extension type strings without fighting the type system.
+const ExtChart = Chart as unknown as ComponentType<{
+  type: string;
+  data: unknown;
+  options: unknown;
+}>;
 
 interface DashboardChart {
   id: string;
@@ -100,33 +131,43 @@ function normalizeChartSpec(chart: DashboardChart): ChartSpec {
 }
 
 /**
- * Sanitize chart data: replace null/undefined with 0 so Chart.js doesn't crash
- * on tooltip callbacks. Also ensure datasets have valid numeric data arrays.
+ * Chart types whose data points are objects (kept as-is), vs. numeric charts
+ * whose data points are numbers (null coerced to 0).
+ */
+const OBJECT_DATA_TYPES = new Set([
+  'scatter', 'bubble', 'matrix', 'sankey', 'candlestick', 'ohlc', 'treemap',
+]);
+
+/**
+ * Sanitize chart data so Chart.js doesn't crash on tooltip callbacks.
+ * - Numeric charts (bar/line/pie/doughnut/radar/polarArea/funnel): coerce
+ *   null/undefined/non-numbers to 0.
+ * - Object charts (scatter/bubble/matrix/sankey/candlestick/treemap): keep
+ *   data points as-is, just drop null/undefined entries.
  */
 function sanitizeChartData(spec: ChartSpec): ChartSpec {
   if (!spec || !spec.data) {
     return { type: spec?.type || 'bar', data: { labels: [], datasets: [] }, options: spec?.options };
   }
+  const type = (spec.type || 'bar').toLowerCase();
+  const keepObjects = OBJECT_DATA_TYPES.has(type);
+
   const datasets = (spec.data?.datasets || []).map((ds) => {
     if (!ds) return { label: '', data: [] };
     const data = Array.isArray(ds.data) ? ds.data : [];
-    // Replace null/undefined with 0 for numeric charts; filter out nulls for scatter
-    const isScatter = (spec.type || '').toLowerCase() === 'scatter';
-    const cleanedData = isScatter
-      ? data.filter((v): v is { x: number; y: number; r?: number } =>
-          v != null && typeof v === 'object' && 'x' in v && 'y' in v
-        )
+    const cleanedData = keepObjects
+      ? data.filter((v) => v != null)
       : data.map((v) => {
           if (v == null) return 0;
           if (typeof v === 'number') return v;
-          // If it's an object (scatter data in wrong chart), return 0
+          // Object that snuck into a numeric chart (e.g. {x,y} in a bar) — take its `y`.
+          if (typeof v === 'object' && 'y' in v) return Number((v as { y: number }).y) || 0;
           return 0;
         });
 
     return {
       ...ds,
       data: cleanedData,
-      // Ensure labels array length matches data length for pie/doughnut
       ...(ds.backgroundColor && typeof ds.backgroundColor !== 'string'
         ? { backgroundColor: ds.backgroundColor }
         : {}),
@@ -149,6 +190,13 @@ function sanitizeChartData(spec: ChartSpec): ChartSpec {
  */
 function safeTooltipLabel(ctx: TooltipItem<'bar'> | TooltipItem<'line'> | TooltipItem<'pie'> | TooltipItem<'doughnut'> | TooltipItem<'scatter'>): string {
   try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const raw = (ctx as any).raw;
+    // Sankey data points are {from, to, flow}.
+    if (raw && typeof raw === 'object' && 'flow' in raw) {
+      const r = raw as { from: string; to: string; flow: number };
+      return `${r.from} → ${r.to}: ${r.flow}`;
+    }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const parsed = (ctx as any).parsed;
     const val = parsed?.y ?? parsed?.x ?? ctx.raw;
@@ -279,6 +327,9 @@ function renderChart(spec: ChartSpec) {
     options: mergedOptions,
   };
 
+  // Native Chart.js types use dedicated react-chartjs-2 components.
+  // Extension types (treemap/matrix/funnel/sankey/candlestick/ohlc) use the
+  // generic `Chart` component (cast above as ExtChart) with the type string.
   switch ((safeSpec.type || 'bar').toLowerCase()) {
     case 'bar':
       return <Bar {...chartProps} />;
@@ -290,6 +341,24 @@ function renderChart(spec: ChartSpec) {
       return <Doughnut {...chartProps} />;
     case 'scatter':
       return <Scatter {...chartProps} />;
+    case 'radar':
+      return <Radar {...chartProps} />;
+    case 'polararea':
+      return <PolarArea {...chartProps} />;
+    case 'bubble':
+      return <Bubble {...chartProps} />;
+    case 'treemap':
+      return <ExtChart type="treemap" data={safeSpec.data} options={mergedOptions} />;
+    case 'matrix':
+      return <ExtChart type="matrix" data={safeSpec.data} options={mergedOptions} />;
+    case 'funnel':
+      return <ExtChart type="funnel" data={safeSpec.data} options={mergedOptions} />;
+    case 'sankey':
+      return <ExtChart type="sankey" data={safeSpec.data} options={mergedOptions} />;
+    case 'candlestick':
+      return <ExtChart type="candlestick" data={safeSpec.data} options={mergedOptions} />;
+    case 'ohlc':
+      return <ExtChart type="ohlc" data={safeSpec.data} options={mergedOptions} />;
     default:
       return <Bar {...chartProps} />;
   }
